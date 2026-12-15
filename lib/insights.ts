@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { ETF_CATALOG, baseTicker, catalogForPrompt } from "@/lib/etf-catalog";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { NewsArticle, PriceTrend } from "@/lib/market-data";
 
@@ -28,9 +29,11 @@ export interface PortfolioInsight {
   assessment: string;      // hold vs rebalance — plain English
   recommendation: string;  // single clear action or non-action
   riskNote: string;        // one sentence on concentration / risk
-  suggestions: {           // where to consider investing / what to explore
+  suggestions: {           // ideas to research — gaps in the portfolio, each with an example ETF
     title: string;
     reason: string;
+    exampleTicker?: string | null; // validated against lib/etf-catalog.ts; anything else is dropped
+    exampleName?: string;
   }[];
   holdingSignals: HoldingSignal[]; // per-holding educational signal
 }
@@ -75,6 +78,7 @@ export async function generateDailyInsight(
   trendByTicker: Record<string, PriceTrend | null> = {}
 ): Promise<PortfolioInsight> {
   const today = date ? new Date(date) : new Date();
+  const held = new Set(holdings.map((h) => baseTicker(h.ticker)));
   const dayOfWeek = today.getDay();
   const focus = DAILY_FOCUS[dayOfWeek];
   const dateStr = today.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
@@ -127,7 +131,8 @@ Respond with a JSON object with exactly these five fields:
 - "assessment": 2-3 sentences — follow the focus instructions above.
 - "recommendation": 1-2 sentences — follow the focus instructions above.
 - "riskNote": 1 sentence on the single most relevant risk given today's focus angle.
-- "suggestions": an array of 2-3 objects, each with "title" (ETF, asset class, or concept to explore) and "reason" (1-2 sentences — follow the focus instructions above).
+- "suggestions": an array of 2-3 ideas to research, each an object with "title" (the gap or asset class, e.g. "Global bonds"), "reason" (1-2 sentences on what it would add to THIS portfolio and the trade-off — follow the focus instructions above), and "exampleTicker" (one ticker from the list below that is a typical way to get that exposure, or null if none fits). Use only tickers from this list; never one the portfolio already holds:
+${catalogForPrompt(held)}
 
 Important: frame everything as educational information, not personal financial advice. Do not say "you should" — use "it may be worth considering", "historically", "educational context" or similar language. Be specific and concrete — avoid generic statements that would apply to any portfolio. Make the content genuinely different from a generic daily briefing.`;
 
@@ -165,6 +170,13 @@ Example: [{"ticker":"VWRP","verdict":"HOLD","rationale":"flat trend, no material
   if (!jsonMatch) throw new Error("Claude did not return valid JSON for insight");
 
   const parsed = JSON.parse(jsonMatch[0]) as PortfolioInsight;
+
+  // Keep an example ticker only if it's in the catalog and not already held.
+  parsed.suggestions = (parsed.suggestions ?? []).map((s) => {
+    const t = s.exampleTicker?.toUpperCase().trim();
+    const entry = t && !held.has(t) ? ETF_CATALOG[t] : undefined;
+    return { ...s, exampleTicker: entry ? t : null, exampleName: entry?.name };
+  });
 
   try {
     const arrMatch = signalsText.match(/\[[\s\S]*\]/);

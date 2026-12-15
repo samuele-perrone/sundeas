@@ -35,6 +35,7 @@ export default async function DashboardPage() {
     recommendation: string;
     riskNote: string;
     holdingSignals?: HoldingSignal[];
+    suggestions?: { title: string; exampleTicker?: string | null }[];
   } | null;
 
   const signalCounts = (insight?.holdingSignals ?? []).reduce(
@@ -64,6 +65,18 @@ export default async function DashboardPage() {
           <p className="mt-2 text-xs text-[var(--muted)]">
             <span className="font-medium text-[var(--foreground)]">Risk note:</span> {insight.riskNote}
           </p>
+          {!!insight.suggestions?.length && (
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-medium text-[var(--foreground)]">Ideas to research:</span>
+              {insight.suggestions.map((s, i) => (
+                <span key={i} className="rounded-md bg-[var(--surface)] px-2 py-0.5 text-[var(--accent)] ring-1 ring-[var(--border)]">
+                  {s.exampleTicker ? <strong>{s.exampleTicker}</strong> : null}
+                  {s.exampleTicker ? " · " : ""}
+                  {s.title}
+                </span>
+              ))}
+            </div>
+          )}
           <SuggestionDisclaimer />
           <Link
             href="/portfolio"

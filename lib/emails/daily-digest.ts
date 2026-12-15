@@ -123,13 +123,14 @@ export function dailyDigestEmail({
         <!-- Investment suggestions -->
         ${insight.suggestions?.length ? `
         <tr><td style="background:#fff;border:1px solid #e1e7f0;border-radius:16px;padding:24px 28px;">
-          <p style="margin:0 0 16px;font-size:11px;font-weight:700;color:#1e3a8a;text-transform:uppercase;letter-spacing:.08em;">Worth exploring</p>
+          <p style="margin:0 0 16px;font-size:11px;font-weight:700;color:#1e3a8a;text-transform:uppercase;letter-spacing:.08em;">Ideas to research</p>
           ${insight.suggestions.map((s) => `
           <div style="margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid #e1e7f0;">
-            <p style="margin:0 0 4px;font-size:13px;font-weight:600;color:#0b1730;">${s.title}</p>
+            <p style="margin:0 0 4px;font-size:13px;font-weight:600;color:#0b1730;">${s.title}${s.exampleTicker ? ` <span style="display:inline-block;margin-left:6px;padding:1px 7px;border-radius:6px;background:#eef2fa;color:#1e3a8a;font-size:11px;font-weight:700;">${s.exampleTicker}</span>` : ""}</p>
+            ${s.exampleName ? `<p style="margin:0 0 4px;font-size:12px;color:#5b6b82;">Example: ${s.exampleName}</p>` : ""}
             <p style="margin:0;font-size:13px;line-height:1.6;color:#5b6b82;">${s.reason}</p>
           </div>`).join("")}
-          <p style="margin:0;font-size:11px;color:#5b6b82;">These are educational suggestions only, not buy recommendations.</p>
+          <p style="margin:0;font-size:11px;color:#5b6b82;">Ideas to research, not buy recommendations. Check the factsheet, costs and whether it suits you before investing. This is not financial advice. Past performance is not a guarantee of future results.</p>
         </td></tr>` : ""}
 
         <!-- CTA -->

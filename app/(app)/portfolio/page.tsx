@@ -57,7 +57,7 @@ export default async function PortfolioPage() {
     assessment: string;
     recommendation: string;
     riskNote: string;
-    suggestions?: { title: string; reason: string }[];
+    suggestions?: { title: string; reason: string; exampleTicker?: string | null; exampleName?: string }[];
     holdingSignals?: HoldingSignal[];
   } | null;
 
@@ -284,18 +284,30 @@ export default async function PortfolioPage() {
 
           {insight.suggestions && insight.suggestions.length > 0 && (
             <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
-              <p className="mb-4 text-xs font-semibold uppercase tracking-wide text-[var(--accent)]">Worth exploring</p>
+              <p className="mb-4 text-xs font-semibold uppercase tracking-wide text-[var(--accent)]">Ideas to research</p>
               <div className="flex flex-col gap-4">
                 {insight.suggestions.map((s, i) => (
                   <div key={i} className={i > 0 ? "border-t border-[var(--border)] pt-4" : ""}>
-                    <p className="mb-1 text-sm font-semibold text-[var(--foreground)]">{s.title}</p>
+                    <div className="mb-1 flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-semibold text-[var(--foreground)]">{s.title}</p>
+                      {s.exampleTicker && (
+                        <span className="rounded-md bg-[var(--accent)]/10 px-2 py-0.5 text-xs font-bold text-[var(--accent)]">
+                          {s.exampleTicker}
+                        </span>
+                      )}
+                    </div>
+                    {s.exampleName && (
+                      <p className="mb-1 text-xs text-[var(--muted)]">Example: {s.exampleName}</p>
+                    )}
                     <p className="text-sm leading-relaxed text-[var(--muted)]">{s.reason}</p>
                   </div>
                 ))}
               </div>
               <p className="mt-4 border-t border-[var(--border)] pt-3 text-xs text-[var(--muted)]">
-                Educational suggestions only — not buy recommendations.
+                Ideas to research, not buy recommendations. Check each fund&apos;s factsheet, costs and whether it
+                suits your situation before investing.
               </p>
+              <SuggestionDisclaimer />
             </div>
           )}
         </div>
