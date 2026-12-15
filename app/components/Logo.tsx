@@ -33,7 +33,7 @@ const SIZES = {
 export default function Logo({ size = "sm", className = "" }: { size?: keyof typeof SIZES; className?: string }) {
   const s = SIZES[size];
   return (
-    <span className={`inline-flex items-center ${s.gap} text-[var(--accent)] ${className}`}>
+    <span className={`inline-flex items-center ${s.gap} text-[var(--accent)] dark:text-white ${className}`}>
       <LogoMark size={s.mark} />
       <span className={`font-display font-semibold leading-none tracking-[-0.035em] ${s.text}`}>sundeas</span>
       <span className="sr-only">Sundeas</span>

@@ -41,7 +41,7 @@ export default function CashAvailableForm({ initialValue }: { initialValue: numb
       >
         {state === "loading" ? "Saving…" : "Save"}
       </button>
-      {state === "error" && <span className="text-xs text-red-600">Failed to save</span>}
+      {state === "error" && <span className="text-xs text-red-600 dark:text-red-400">Failed to save</span>}
     </form>
   );
 }

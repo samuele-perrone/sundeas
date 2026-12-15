@@ -38,6 +38,10 @@ Supabase Auth with Google/Apple OAuth + Magic Link (no passwords). Callback at `
 
 Tailwind CSS v4 — `@import "tailwindcss"` and `@theme` blocks in `globals.css`. No `tailwind.config.*` file.
 
+Theme: light/dark/system via `data-theme` on `<html>` (set before paint by `THEME_SCRIPT` in `app/components/ThemeToggle.tsx`; choice in `localStorage.theme`). Colours are CSS vars in `globals.css` — use `var(--accent)` for text/tints and `bg-[var(--accent)]` for solid fills (dark mode swaps it to `--accent-solid`). `dark:` variants follow the chosen theme. Logo: `app/components/Logo.tsx` (navy on light, white on dark). Emails stay light-only.
+
+Tickers: `tickerDisplay()` (keeps T212's London `l`, e.g. `VWRPl`) is the data key; use `displayTicker()` for anything people see. "Ideas to research" example ETFs come only from `lib/etf-catalog.ts`.
+
 ### Market data (`lib/market-data.ts`)
 
 Free tiers only: Finnhub = US company news; Alpha Vantage = daily prices (London as `.LON`, 1 req/s, 25/day). ETFs get news about their top 5 companies instead (`lib/etf-constituents.ts`): London ETFs map to a US twin fund (VWRP → VT, …) whose holdings come from Alpha Vantage `ETF_PROFILE`; each story is tagged "Company ≈X% of fund". To support another ETF, add it to `US_TWIN`.

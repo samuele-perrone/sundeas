@@ -61,3 +61,9 @@ export function getCash(apiKey: string, apiSecret?: string) {
 export function tickerDisplay(ticker: string) {
   return ticker.split('_')[0]
 }
+
+/** For showing to people: also drops T212's lower-case "l" London marker ("VWRPl" → "VWRP").
+ *  Keep tickerDisplay() for data keys — market-data uses the "l" to know the listing. */
+export function displayTicker(ticker: string) {
+  return tickerDisplay(ticker).replace(/^([A-Z0-9.]+)l$/, '$1')
+}

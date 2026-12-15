@@ -1,13 +1,15 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import Logo from "@/app/components/Logo";
+import ThemeToggle from "@/app/components/ThemeToggle";
 import LoginForm from "@/app/components/LoginForm";
 
 export const metadata = { title: "Sign in", robots: { index: false, follow: false } };
 
 export default function LoginPage() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[var(--background)] px-6">
+    <div className="relative flex min-h-screen flex-col items-center justify-center bg-[var(--background)] px-6">
+      <ThemeToggle className="absolute right-6 top-6" />
       <div className="mb-8 text-center">
         <Link href="/" className="inline-block" aria-label="Sundeas — home">
           <Logo size="lg" />

@@ -1,5 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getPortfolio, getCash, tickerDisplay } from "@/lib/t212";
+import { getPortfolio, getCash, tickerDisplay, displayTicker } from "@/lib/t212";
 import { getMarketData, type NewsArticle, type PriceTrend } from "@/lib/market-data";
 import { generateDailyInsight, saveInsight, type HoldingSummary } from "@/lib/insights";
 import { dailyDigestEmail } from "@/lib/emails/daily-digest";
@@ -147,7 +147,7 @@ export async function GET(request: NextRequest) {
               : undefined;
           return {
             ticker: bareTicker,
-            name: h.name ?? bareTicker,
+            name: displayTicker(h.name ?? bareTicker),
             quantity: h.quantity,
             avgBuyPrice: h.avg_buy_price,
             currentPrice: h.current_price,

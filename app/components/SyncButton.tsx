@@ -36,7 +36,7 @@ export default function SyncButton({ portfolioId }: { portfolioId: string }) {
         {state === "loading" ? "Syncing…" : "↻ Sync"}
       </button>
       {state === "error" && (
-        <p className="max-w-xs text-right text-xs text-red-600">{errorMsg}</p>
+        <p className="max-w-xs text-right text-xs text-red-600 dark:text-red-400">{errorMsg}</p>
       )}
     </div>
   );

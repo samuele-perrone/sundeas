@@ -124,7 +124,7 @@ export default function ConnectT212Form() {
         </div>
 
         {state === "error" && (
-          <p className="text-sm text-red-600">{errorMsg}</p>
+          <p className="text-sm text-red-600 dark:text-red-400">{errorMsg}</p>
         )}
 
         <button

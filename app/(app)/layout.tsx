@@ -4,6 +4,7 @@ import SignOutButton from "@/app/components/SignOutButton";
 import AppFooter from "@/app/components/AppFooter";
 import Link from "next/link";
 import Logo from "@/app/components/Logo";
+import ThemeToggle from "@/app/components/ThemeToggle";
 
 // Signed-in pages: keep them out of search results.
 export const metadata = { robots: { index: false, follow: false } };
@@ -41,6 +42,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </nav>
 
           <div className="flex items-center gap-4 shrink-0">
+            <ThemeToggle />
             <span className="hidden text-xs text-[var(--muted)] sm:block">
               {user.email}
             </span>

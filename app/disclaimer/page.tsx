@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Logo from "@/app/components/Logo";
+import ThemeToggle from "@/app/components/ThemeToggle";
 
 export const metadata = {
   title: "Disclaimer",
@@ -51,9 +52,12 @@ export default function DisclaimerPage() {
           <Link href="/" aria-label="Sundeas — home">
             <Logo />
           </Link>
-          <Link href="/" className="text-sm text-[var(--muted)] hover:text-[var(--foreground)]">
-            ← Back
-          </Link>
+          <div className="flex items-center gap-4">
+            <ThemeToggle />
+            <Link href="/" className="text-sm text-[var(--muted)] hover:text-[var(--foreground)]">
+              ← Back
+            </Link>
+          </div>
         </div>
       </header>
 

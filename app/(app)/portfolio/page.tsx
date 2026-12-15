@@ -4,6 +4,7 @@ import SyncButton from "@/app/components/SyncButton";
 import DisconnectButton from "@/app/components/DisconnectButton";
 import SignalBadge from "@/app/components/SignalBadge";
 import SuggestionDisclaimer from "@/app/components/SuggestionDisclaimer";
+import { displayTicker } from "@/lib/t212";
 
 export const metadata = { title: "Portfolio" };
 
@@ -145,9 +146,9 @@ export default async function PortfolioPage() {
                 const value = h.quantity * (h.current_price ?? 0);
                 return sum + (value - cost);
               }, 0);
-              const sign = pnl >= 0 ? "+" : "";
+              const sign = pnl >= 0 ? "+" : "−";
               return (
-                <span className={pnl >= 0 ? "text-emerald-600" : "text-red-600"}>
+                <span className={pnl >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}>
                   {sign}£{Math.abs(pnl).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
               );
@@ -188,7 +189,7 @@ export default async function PortfolioPage() {
                     className={`border-b border-[var(--border)] last:border-0 ${i % 2 === 1 ? "bg-[var(--background)]/40" : ""}`}
                   >
                     <td className="px-5 py-3.5">
-                      <span className="font-semibold text-[var(--foreground)]">{h.name ?? h.ticker}</span>
+                      <span className="font-semibold text-[var(--foreground)]">{displayTicker(h.name ?? h.ticker)}</span>
                       <span className="ml-2 text-xs text-[var(--muted)]">{h.ticker}</span>
                       {signal && <span className="ml-2"><SignalBadge verdict={signal.verdict} /></span>}
                       {!isTracked && (
@@ -223,11 +224,11 @@ export default async function PortfolioPage() {
                     <td className="px-5 py-3.5 text-right">
                       {isTracked ? (
                         <>
-                          <span className={pnl >= 0 ? "text-emerald-600" : "text-red-600"}>
-                            {pnl >= 0 ? "+" : ""}£{Math.abs(pnl).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          <span className={pnl >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}>
+                            {pnl >= 0 ? "+" : "−"}£{Math.abs(pnl).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </span>
-                          <span className={`ml-1 text-xs ${pnlPct >= 0 ? "text-emerald-600" : "text-red-600"}`}>
-                            ({pnlPct >= 0 ? "+" : ""}{pnlPct.toFixed(1)}%)
+                          <span className={`ml-1 text-xs ${pnlPct >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}>
+                            ({pnlPct >= 0 ? "+" : ""}{pnlPct.toFixed(1).replace("-", "−")}%)
                           </span>
                         </>
                       ) : (
@@ -284,7 +285,7 @@ export default async function PortfolioPage() {
 
           {insight.suggestions && insight.suggestions.length > 0 && (
             <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
-              <p className="mb-4 text-xs font-semibold uppercase tracking-wide text-[var(--accent)]">Ideas to research</p>
+              <p className="mb-4 text-xs font-semibold uppercase tracking-wide text-[var(--accent)]">Ideas to research · funds to look at</p>
               <div className="flex flex-col gap-4">
                 {insight.suggestions.map((s, i) => (
                   <div key={i} className={i > 0 ? "border-t border-[var(--border)] pt-4" : ""}>
@@ -320,7 +321,7 @@ export default async function PortfolioPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             {[...newsByTicker.entries()].map(([ticker, items]) => (
               <div key={ticker} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
-                <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-[var(--accent)]">{ticker}</p>
+                <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-[var(--accent)]">{displayTicker(ticker)}</p>
                 <div className="flex flex-col gap-3">
                   {items?.map((item, i) => (
                     <a

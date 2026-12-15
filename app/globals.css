@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* `dark:` utilities follow the chosen theme (data-theme on <html>), not just the OS setting. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -11,13 +14,49 @@
   --font-display: var(--font-space-grotesk);
 }
 
+/* Light (default) */
 :root {
   --background: #f6f8fb;
   --foreground: #0b1730;
   --surface: #ffffff;
   --border: #e1e7f0;
   --muted: #5b6b82;
-  --accent: #1e3a8a;
+  --accent: #1e3a8a;       /* links, text, icons, tints */
+  --accent-solid: #1e3a8a; /* filled buttons/banners with white text */
+  color-scheme: light;
+}
+
+/* Dark: navy is unreadable as text on a dark ground, so text accents use a light blue
+   and solid fills a brighter blue that still keeps white text above 4.5:1. */
+:root[data-theme="dark"] {
+  --background: #0a0f1c;
+  --foreground: #e7ecf5;
+  --surface: #111827;
+  --border: #233049;
+  --muted: #97a3b8;
+  --accent: #8fa8ff;
+  --accent-solid: #3b5bdb;
+  color-scheme: dark;
+}
+
+/* No-JS fallback: follow the OS until the theme script has run. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --background: #0a0f1c;
+    --foreground: #e7ecf5;
+    --surface: #111827;
+    --border: #233049;
+    --muted: #97a3b8;
+    --accent: #8fa8ff;
+    --accent-solid: #3b5bdb;
+    color-scheme: dark;
+  }
+}
+
+/* Solid accent fills use the darker/brighter solid shade (same colour in light mode).
+   Unlayered, so it wins over the Tailwind utility of the same name. */
+.bg-\[var\(--accent\)\] {
+  background-color: var(--accent-solid);
 }
 
 body {
