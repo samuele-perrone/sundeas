@@ -1,6 +1,6 @@
 import ConnectT212Form from "@/app/components/ConnectT212Form";
 
-export const metadata = { title: "Connect portfolio — Sundeas AI" };
+export const metadata = { title: "Connect portfolio — Sundeas" };
 
 export default function ConnectPage() {
   return (

@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
       resend.emails.send({
         from: FROM,
         to: normalised,
-        subject: "You're on the Sundeas AI waitlist",
+        subject: "You're on the Sundeas waitlist",
         html: confirmationEmail(APP_URL),
       }),
       // Notification to owner
@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
               from: FROM,
               to: process.env.NOTIFY_EMAIL,
               subject: `New waitlist signup: ${normalised}`,
-              html: `<p><strong>${normalised}</strong> just joined the Sundeas AI waitlist.</p><p><a href="${APP_URL}">Open Sundeas AI</a></p>`,
+              html: `<p><strong>${normalised}</strong> just joined the Sundeas waitlist.</p><p><a href="${APP_URL}">Open Sundeas</a></p>`,
             }),
           ]
         : []),
@@ -65,7 +65,7 @@ function confirmationEmail(appUrl: string) {
 
         <tr><td style="padding-bottom:32px;">
           <span style="font-size:22px;font-weight:700;color:#1c0f08;">
-            Sundeas<span style="color:#e8611a;">.</span>AI
+            Sundeas
           </span>
         </td></tr>
 
@@ -74,7 +74,7 @@ function confirmationEmail(appUrl: string) {
             You&rsquo;re on the list.
           </h1>
           <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#9a6e58;">
-            Thanks for signing up. We&rsquo;re building Sundeas AI for people who want
+            Thanks for signing up. We&rsquo;re building Sundeas for people who want
             to make their savings work harder — without needing to become an
             investing expert first.
           </p>
@@ -84,13 +84,13 @@ function confirmationEmail(appUrl: string) {
           </p>
           <a href="${appUrl}"
             style="display:inline-block;background:#e8611a;color:#fff;font-size:14px;font-weight:600;text-decoration:none;padding:12px 28px;border-radius:999px;">
-            Visit Sundeas AI →
+            Visit Sundeas →
           </a>
         </td></tr>
 
         <tr><td style="padding-top:28px;text-align:center;">
           <p style="font-size:11px;color:#9a6e58;margin:0;">
-            Sundeas AI &nbsp;·&nbsp; Educational content only, not financial advice
+            Sundeas &nbsp;·&nbsp; Educational content only, not financial advice
           </p>
         </td></tr>
 

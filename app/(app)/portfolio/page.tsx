@@ -5,7 +5,7 @@ import DisconnectButton from "@/app/components/DisconnectButton";
 import SignalBadge from "@/app/components/SignalBadge";
 import SuggestionDisclaimer from "@/app/components/SuggestionDisclaimer";
 
-export const metadata = { title: "Portfolio — Sundeas AI" };
+export const metadata = { title: "Portfolio — Sundeas" };
 
 interface HoldingSignal {
   ticker: string;

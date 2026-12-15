@@ -66,7 +66,7 @@ export function dailyDigestEmail({
         <!-- Logo -->
         <tr><td style="padding-bottom:28px;">
           <span style="font-size:20px;font-weight:700;color:#1c0f08;">
-            Sundeas<span style="color:#e8611a;">.</span>AI
+            Sundeas
           </span>
           <span style="font-size:13px;color:#9a6e58;margin-left:10px;">${date}</span>
           ${focusLabel ? `<br><span style="display:inline-block;margin-top:8px;font-size:11px;font-weight:600;color:#e8611a;text-transform:uppercase;letter-spacing:.08em;">Today: ${focusLabel}</span>` : ""}
@@ -145,7 +145,7 @@ export function dailyDigestEmail({
         <!-- Disclaimer -->
         <tr><td style="padding-top:24px;text-align:center;">
           <p style="font-size:11px;color:#9a6e58;margin:0;line-height:1.8;">
-            Sundeas AI provides educational information only. Nothing in this email constitutes
+            Sundeas provides educational information only. Nothing in this email constitutes
             financial advice, a recommendation to buy or sell, or personalised investment guidance.
             AI-generated insights may be incorrect and are not reviewed by a financial professional.
             Prices may be delayed or inaccurate. Past performance is not a guarantee of future results.

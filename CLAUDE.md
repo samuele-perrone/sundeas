@@ -18,10 +18,9 @@ Supabase project: **Sundeas** (`xlqnxdrhjyxouveqliln`, eu-west-1, free tier — 
 
 ### What this app does
 
-Sundeas AI is an investment education and portfolio tracking platform. It:
-1. **Educates** — plain-English explainers on ETFs, ISAs, risk, diversification
-2. **Tracks** — connects to Trading 212 (read-only API) or accepts manual holdings
-3. **Informs** — AI generates insights about a user's portfolio using Claude API
+Sundeas (brand name — no ".AI") is a portfolio tracking and insights platform. It:
+1. **Tracks** — connects to Trading 212 (read-only API) or accepts manual holdings
+2. **Informs** — AI generates insights about a user's portfolio using Claude API
 
 **Critical:** The app is NOT a financial adviser. Every AI output must be framed as educational information, never personal advice. The disclaimer "This is not financial advice. Past performance is not a guarantee of future results." must appear alongside all AI-generated content.
 
@@ -47,7 +46,7 @@ Free tiers only: Finnhub = US company news; Alpha Vantage = daily prices (London
 
 | Route | Schedule (UTC) |
 |---|---|
-| `/api/sync-portfolios` | Every Monday 9am |
+| `/api/sync-portfolios` | Daily 08:00 UTC — the only place insights/signals are generated; emails each portfolio owner |
 
 Secured with `Authorization: Bearer $CRON_SECRET`.
 
@@ -70,7 +69,7 @@ FINNHUB_API_KEY         # primary news/price source
 ### Database schema (key tables)
 
 - `profiles` — extends auth.users (display_name, onboarding_completed, risk_profile jsonb)
-- `modules` — education content (slug, title, body_md, video_url, tags[], published)
+- `modules` — education content (unused: Learn section removed 2026-12-15) (slug, title, body_md, video_url, tags[], published)
 - `user_module_progress` — which modules a user has completed
 - `portfolios` — user portfolios (source: trading212 | manual, t212_api_key stored server-side)
 - `holdings` — individual ETF/share positions (ticker, quantity, target_weight)

@@ -80,7 +80,7 @@ export default function ConnectT212Form() {
                 <span className="mt-0.5 text-xs font-bold text-red-400">✕</span>
                 <div>
                   <span className="font-medium text-[var(--foreground)]">Orders – Execute</span>
-                  <p className="text-xs text-[var(--muted)]">Leave this OFF — Sundeas AI never places trades</p>
+                  <p className="text-xs text-[var(--muted)]">Leave this OFF — Sundeas never places trades</p>
                 </div>
               </div>
             </div>
@@ -136,7 +136,7 @@ export default function ConnectT212Form() {
         </button>
 
         <p className="text-xs text-[var(--muted)]">
-          Read-only access only. Sundeas AI can never place trades or move money on your behalf.
+          Read-only access only. Sundeas can never place trades or move money on your behalf.
         </p>
       </form>
     </div>

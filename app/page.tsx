@@ -10,7 +10,7 @@ const steps = [
   {
     step: "02",
     title: "Connect your portfolio",
-    body: "Link your Trading 212 account or enter holdings manually. Sundeas AI never touches your money — read-only, always.",
+    body: "Link your Trading 212 account or enter holdings manually. Sundeas never touches your money — read-only, always.",
   },
   {
     step: "03",
@@ -35,7 +35,7 @@ export default function Home() {
       <header className="sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur-sm">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
           <span className="text-lg font-bold tracking-tight text-[var(--foreground)]">
-            Sundeas<span className="text-[var(--accent)]">.</span>AI
+            Sundeas
           </span>
           <a
             href="#waitlist"
@@ -62,7 +62,7 @@ export default function Home() {
             </h1>
 
             <p className="max-w-lg text-lg leading-relaxed text-[var(--muted)]">
-              Sundeas AI teaches you how to invest, tracks your portfolio, and
+              Sundeas teaches you how to invest, tracks your portfolio, and
               gives you plain-English AI insights — so you can put your money to
               work without needing to be an expert.
             </p>
@@ -213,7 +213,7 @@ export default function Home() {
         <section className="border-t border-[var(--border)] bg-[var(--surface)]">
           <div className="mx-auto max-w-5xl px-6 py-8">
             <p className="text-center text-xs leading-relaxed text-[var(--muted)]">
-              Sundeas AI provides educational content and general information
+              Sundeas provides educational content and general information
               only. Nothing on this platform constitutes personalised financial
               advice. Past performance is not a guarantee of future results. You
               are responsible for your own investment decisions. Please do your
@@ -227,7 +227,7 @@ export default function Home() {
       {/* Footer */}
       <footer className="border-t border-[var(--border)] bg-[var(--surface)]">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-6 text-xs text-[var(--muted)]">
-          <span>© 2026 Sundeas AI</span>
+          <span>© 2026 Sundeas</span>
           <Link href="/disclaimer" className="hover:text-[var(--foreground)] underline">
             Disclaimer — not financial advice
           </Link>

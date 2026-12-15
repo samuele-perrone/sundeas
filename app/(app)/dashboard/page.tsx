@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import SuggestionDisclaimer from "@/app/components/SuggestionDisclaimer";
 
-export const metadata = { title: "Dashboard — Sundeas AI" };
+export const metadata = { title: "Dashboard — Sundeas" };
 
 interface HoldingSignal {
   ticker: string;
@@ -14,10 +14,10 @@ export default async function DashboardPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  const [{ data: portfolios }, { data: progress }] = await Promise.all([
-    supabase.from("portfolios").select("id, name").eq("user_id", user!.id),
-    supabase.from("user_module_progress").select("module_id").eq("user_id", user!.id),
-  ]);
+  const { data: portfolios } = await supabase
+    .from("portfolios")
+    .select("id, name")
+    .eq("user_id", user!.id);
 
   const portfolioIds = (portfolios ?? []).map((p) => p.id);
 
@@ -51,7 +51,7 @@ export default async function DashboardPage() {
         <h1 className="text-2xl font-bold text-[var(--foreground)]">
           Hey {name} 👋
         </h1>
-        <p className="mt-1 text-[var(--muted)]">Here&apos;s your Sundeas AI overview.</p>
+        <p className="mt-1 text-[var(--muted)]">Here&apos;s your Sundeas overview.</p>
       </div>
 
       {/* Today's suggestion — logged in, right at the top */}
@@ -74,7 +74,7 @@ export default async function DashboardPage() {
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2">
         {/* Portfolio card */}
         <Link
           href={hasPortfolio ? "/portfolio" : "/settings"}
@@ -96,28 +96,6 @@ export default async function DashboardPage() {
           </div>
           <span className="text-sm font-medium text-[var(--accent)] group-hover:underline">
             {hasPortfolio ? "View portfolio →" : "Set up now →"}
-          </span>
-        </Link>
-
-        {/* Learn card */}
-        <Link
-          href="/learn"
-          className="group flex flex-col gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 transition-shadow hover:shadow-md"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-2xl">📚</span>
-            <span className="text-xs font-medium text-[var(--muted)]">
-              {progress?.length ?? 0} completed
-            </span>
-          </div>
-          <div>
-            <h2 className="font-semibold text-[var(--foreground)]">Learn</h2>
-            <p className="mt-0.5 text-sm text-[var(--muted)]">
-              Plain-English guides on ETFs, ISAs, diversification, and more.
-            </p>
-          </div>
-          <span className="text-sm font-medium text-[var(--accent)] group-hover:underline">
-            Start learning →
           </span>
         </Link>
 
@@ -153,7 +131,7 @@ export default async function DashboardPage() {
           <h3 className="font-semibold text-[var(--foreground)]">Get started in 2 minutes</h3>
           <p className="mt-1 text-sm text-[var(--muted)]">
             Connect your Trading 212 account with a read-only API key, or add what you own by hand —
-            either way, Sundeas AI will show you holdings, allocation, and daily signals in one place.
+            either way, Sundeas will show you holdings, allocation, and daily signals in one place.
           </p>
           <Link
             href="/settings"

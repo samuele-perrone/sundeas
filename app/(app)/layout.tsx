@@ -7,7 +7,6 @@ import Link from "next/link";
 const NAV = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/portfolio", label: "Portfolio" },
-  { href: "/learn", label: "Learn" },
   { href: "/settings", label: "Settings" },
 ];
 
@@ -22,7 +21,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <header className="sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur-sm">
         <div className="mx-auto flex max-w-5xl items-center gap-6 px-6 py-4">
           <Link href="/dashboard" className="text-base font-bold tracking-tight text-[var(--foreground)] shrink-0">
-            Sundeas<span className="text-[var(--accent)]">.</span>AI
+            Sundeas
           </Link>
 
           <nav className="flex flex-1 items-center gap-1">
