@@ -2,45 +2,55 @@ import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import SyncButton from "@/app/components/SyncButton";
 import DisconnectButton from "@/app/components/DisconnectButton";
+import SignalBadge from "@/app/components/SignalBadge";
+import SuggestionDisclaimer from "@/app/components/SuggestionDisclaimer";
 
 export const metadata = { title: "Portfolio — Sundeas AI" };
+
+interface HoldingSignal {
+  ticker: string;
+  verdict: "BUY" | "SELL" | "HOLD";
+  rationale: string;
+}
 
 export default async function PortfolioPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  const { data: portfolio } = await supabase
+  const { data: portfolios } = await supabase
     .from("portfolios")
     .select("id, name, source")
-    .eq("user_id", user!.id)
-    .eq("source", "trading212")
-    .single();
+    .eq("user_id", user!.id);
 
-  if (!portfolio) {
+  const t212Portfolio = portfolios?.find((p) => p.source === "trading212");
+
+  if (!portfolios || portfolios.length === 0) {
     return (
       <div className="mx-auto flex w-full max-w-5xl flex-col items-center justify-center gap-4 px-6 py-24 text-center">
         <div className="text-4xl">📊</div>
-        <h1 className="text-2xl font-bold text-[var(--foreground)]">No portfolio connected</h1>
+        <h1 className="text-2xl font-bold text-[var(--foreground)]">No portfolio yet</h1>
         <p className="max-w-sm text-[var(--muted)]">
-          Connect your Trading 212 account to start tracking your holdings.
+          Connect Trading 212, or add what you hold by hand, from Settings.
         </p>
         <Link
-          href="/portfolio/connect"
+          href="/settings"
           className="rounded-xl bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-white transition-opacity hover:opacity-90"
         >
-          Connect Trading 212 →
+          Go to Settings →
         </Link>
       </div>
     );
   }
 
+  const portfolioIds = portfolios.map((p) => p.id);
+
   const { data: latestInsight } = await supabase
     .from("insights")
     .select("market_context, generated_at")
-    .eq("portfolio_id", portfolio.id)
+    .in("portfolio_id", portfolioIds)
     .order("generated_at", { ascending: false })
     .limit(1)
-    .single();
+    .maybeSingle();
 
   const insight = latestInsight?.market_context as {
     marketContext: string;
@@ -48,38 +58,67 @@ export default async function PortfolioPage() {
     recommendation: string;
     riskNote: string;
     suggestions?: { title: string; reason: string }[];
+    holdingSignals?: HoldingSignal[];
   } | null;
+
+  const signalMap = new Map((insight?.holdingSignals ?? []).map((s) => [s.ticker, s]));
 
   const { data: holdings } = await supabase
     .from("holdings")
     .select("id, ticker, name, quantity, avg_buy_price, current_price, target_weight, last_synced_at")
-    .eq("portfolio_id", portfolio.id)
+    .in("portfolio_id", portfolioIds)
     .order("current_price", { ascending: false });
 
-  const totalValue = (holdings ?? []).reduce(
-    (sum, h) => sum + h.quantity * (h.current_price ?? 0),
-    0
-  );
+  const tracked = (holdings ?? []).filter((h) => h.quantity != null);
+  const watching = (holdings ?? []).filter((h) => h.quantity == null);
 
-  const lastSync = holdings?.[0]?.last_synced_at
-    ? new Date(holdings[0].last_synced_at).toLocaleString("en-GB", {
+  const totalValue = tracked.reduce((sum, h) => sum + h.quantity * (h.current_price ?? 0), 0);
+
+  const lastSync = tracked[0]?.last_synced_at
+    ? new Date(tracked[0].last_synced_at).toLocaleString("en-GB", {
         day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
       })
     : null;
+
+  const bareTicker = (ticker: string) => ticker.split("_")[0];
+
+  const { data: newsItems } = holdings?.length
+    ? await supabase
+        .from("news_items")
+        .select("ticker, headline, url, source, published_at")
+        .in("ticker", [...new Set(holdings.map((h) => bareTicker(h.ticker)))])
+        .order("published_at", { ascending: false })
+        .limit(20)
+    : { data: [] };
+
+  const newsByTicker = new Map<string, typeof newsItems>();
+  for (const item of newsItems ?? []) {
+    const list = newsByTicker.get(item.ticker) ?? [];
+    if (list.length < 3) list.push(item);
+    newsByTicker.set(item.ticker, list);
+  }
 
   return (
     <div className="mx-auto w-full max-w-5xl px-6 py-10">
       {/* Header */}
       <div className="mb-8 flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[var(--foreground)]">{portfolio.name}</h1>
+          <h1 className="text-2xl font-bold text-[var(--foreground)]">
+            {portfolios.map((p) => p.name).join(" + ")}
+          </h1>
           {lastSync && (
             <p className="mt-1 text-xs text-[var(--muted)]">Last synced {lastSync}</p>
           )}
         </div>
         <div className="flex items-center gap-3">
-          <DisconnectButton portfolioId={portfolio.id} />
-          <SyncButton portfolioId={portfolio.id} />
+          {t212Portfolio && <DisconnectButton portfolioId={t212Portfolio.id} />}
+          {t212Portfolio && <SyncButton portfolioId={t212Portfolio.id} />}
+          <Link
+            href="/settings"
+            className="rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-medium text-[var(--foreground)] hover:bg-[var(--surface)]"
+          >
+            Manage holdings
+          </Link>
         </div>
       </div>
 
@@ -94,14 +133,14 @@ export default async function PortfolioPage() {
         <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
           <p className="text-xs font-medium text-[var(--muted)]">Holdings</p>
           <p className="mt-1 text-2xl font-bold text-[var(--foreground)]">
-            {holdings?.length ?? 0}
+            {tracked.length}{watching.length > 0 ? ` + ${watching.length} watching` : ""}
           </p>
         </div>
         <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
           <p className="text-xs font-medium text-[var(--muted)]">Total P&amp;L</p>
           <p className="mt-1 text-2xl font-bold text-[var(--foreground)]">
             {(() => {
-              const pnl = (holdings ?? []).reduce((sum, h) => {
+              const pnl = tracked.reduce((sum, h) => {
                 const cost = h.quantity * (h.avg_buy_price ?? 0);
                 const value = h.quantity * (h.current_price ?? 0);
                 return sum + (value - cost);
@@ -132,14 +171,16 @@ export default async function PortfolioPage() {
               </tr>
             </thead>
             <tbody>
-              {holdings.map((h, i) => {
-                const value = h.quantity * (h.current_price ?? 0);
-                const alloc = totalValue > 0 ? (value / totalValue) * 100 : 0;
-                const pnl = h.quantity * ((h.current_price ?? 0) - (h.avg_buy_price ?? 0));
-                const pnlPct = h.avg_buy_price
+              {[...tracked, ...watching].map((h, i) => {
+                const signal = signalMap.get(bareTicker(h.ticker));
+                const isTracked = h.quantity != null;
+                const value = isTracked ? h.quantity * (h.current_price ?? 0) : 0;
+                const alloc = isTracked && totalValue > 0 ? (value / totalValue) * 100 : 0;
+                const pnl = isTracked ? h.quantity * ((h.current_price ?? 0) - (h.avg_buy_price ?? 0)) : 0;
+                const pnlPct = isTracked && h.avg_buy_price
                   ? (((h.current_price ?? 0) - h.avg_buy_price) / h.avg_buy_price) * 100
                   : 0;
-                const drift = h.target_weight ? alloc - h.target_weight : null;
+                const drift = isTracked && h.target_weight ? alloc - h.target_weight : null;
 
                 return (
                   <tr
@@ -149,31 +190,49 @@ export default async function PortfolioPage() {
                     <td className="px-5 py-3.5">
                       <span className="font-semibold text-[var(--foreground)]">{h.name ?? h.ticker}</span>
                       <span className="ml-2 text-xs text-[var(--muted)]">{h.ticker}</span>
-                    </td>
-                    <td className="px-5 py-3.5 text-right text-[var(--foreground)]">
-                      {h.quantity.toLocaleString("en-GB", { maximumFractionDigits: 4 })}
-                    </td>
-                    <td className="px-5 py-3.5 text-right text-[var(--foreground)]">
-                      £{(h.current_price ?? 0).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </td>
-                    <td className="px-5 py-3.5 text-right font-medium text-[var(--foreground)]">
-                      £{value.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </td>
-                    <td className="px-5 py-3.5 text-right">
-                      <span className="text-[var(--foreground)]">{alloc.toFixed(1)}%</span>
-                      {drift !== null && (
-                        <span className={`ml-2 text-xs ${Math.abs(drift) > 5 ? "text-red-500" : "text-[var(--muted)]"}`}>
-                          ({drift > 0 ? "+" : ""}{drift.toFixed(1)}%)
+                      {signal && <span className="ml-2"><SignalBadge verdict={signal.verdict} /></span>}
+                      {!isTracked && (
+                        <span className="ml-2 rounded-full bg-[var(--background)] px-2 py-0.5 text-[10px] font-medium text-[var(--muted)]">
+                          watching
                         </span>
                       )}
                     </td>
+                    <td className="px-5 py-3.5 text-right text-[var(--foreground)]">
+                      {isTracked ? h.quantity.toLocaleString("en-GB", { maximumFractionDigits: 4 }) : "—"}
+                    </td>
+                    <td className="px-5 py-3.5 text-right text-[var(--foreground)]">
+                      {isTracked ? `£${(h.current_price ?? 0).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "—"}
+                    </td>
+                    <td className="px-5 py-3.5 text-right font-medium text-[var(--foreground)]">
+                      {isTracked ? `£${value.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "—"}
+                    </td>
                     <td className="px-5 py-3.5 text-right">
-                      <span className={pnl >= 0 ? "text-emerald-600" : "text-red-600"}>
-                        {pnl >= 0 ? "+" : ""}£{Math.abs(pnl).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      </span>
-                      <span className={`ml-1 text-xs ${pnlPct >= 0 ? "text-emerald-600" : "text-red-600"}`}>
-                        ({pnlPct >= 0 ? "+" : ""}{pnlPct.toFixed(1)}%)
-                      </span>
+                      {isTracked ? (
+                        <>
+                          <span className="text-[var(--foreground)]">{alloc.toFixed(1)}%</span>
+                          {drift !== null && (
+                            <span className={`ml-2 text-xs ${Math.abs(drift) > 5 ? "text-red-500" : "text-[var(--muted)]"}`}>
+                              ({drift > 0 ? "+" : ""}{drift.toFixed(1)}%)
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <span className="text-[var(--muted)]">{h.target_weight ? `target ${h.target_weight}%` : "—"}</span>
+                      )}
+                    </td>
+                    <td className="px-5 py-3.5 text-right">
+                      {isTracked ? (
+                        <>
+                          <span className={pnl >= 0 ? "text-emerald-600" : "text-red-600"}>
+                            {pnl >= 0 ? "+" : ""}£{Math.abs(pnl).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </span>
+                          <span className={`ml-1 text-xs ${pnlPct >= 0 ? "text-emerald-600" : "text-red-600"}`}>
+                            ({pnlPct >= 0 ? "+" : ""}{pnlPct.toFixed(1)}%)
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-[var(--muted)]">—</span>
+                      )}
                     </td>
                   </tr>
                 );
@@ -182,7 +241,7 @@ export default async function PortfolioPage() {
           </table>
         </div>
       ) : (
-        <p className="text-sm text-[var(--muted)]">No holdings found. Try syncing your portfolio.</p>
+        <p className="text-sm text-[var(--muted)]">No holdings found yet.</p>
       )}
 
       <p className="mt-6 text-xs text-[var(--muted)]">
@@ -193,7 +252,7 @@ export default async function PortfolioPage() {
       {insight && (
         <div className="mt-8 flex flex-col gap-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-[var(--foreground)]">Today's briefing</h2>
+            <h2 className="text-base font-semibold text-[var(--foreground)]">Today&apos;s briefing</h2>
             {latestInsight?.generated_at && (
               <span className="text-xs text-[var(--muted)]">
                 {new Date(latestInsight.generated_at).toLocaleString("en-GB", {
@@ -215,11 +274,12 @@ export default async function PortfolioPage() {
           </div>
 
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--accent)]">Today's suggestion</p>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--accent)]">Today&apos;s suggestion</p>
             <p className="text-sm leading-relaxed text-[var(--foreground)]">{insight.recommendation}</p>
             <p className="mt-3 border-t border-[var(--border)] pt-3 text-xs text-[var(--muted)]">
               <span className="font-medium text-[var(--foreground)]">Risk note:</span> {insight.riskNote}
             </p>
+            <SuggestionDisclaimer />
           </div>
 
           {insight.suggestions && insight.suggestions.length > 0 && (
@@ -238,6 +298,36 @@ export default async function PortfolioPage() {
               </p>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Recent news */}
+      {newsByTicker.size > 0 && (
+        <div className="mt-8">
+          <h2 className="mb-4 text-base font-semibold text-[var(--foreground)]">Recent news</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {[...newsByTicker.entries()].map(([ticker, items]) => (
+              <div key={ticker} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+                <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-[var(--accent)]">{ticker}</p>
+                <div className="flex flex-col gap-3">
+                  {items?.map((item, i) => (
+                    <a
+                      key={i}
+                      href={item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block text-sm leading-snug text-[var(--foreground)] hover:text-[var(--accent)]"
+                    >
+                      {item.headline}
+                      <span className="block text-xs text-[var(--muted)]">
+                        {item.source} · {new Date(item.published_at).toLocaleDateString("en-GB")}
+                      </span>
+                    </a>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </div>

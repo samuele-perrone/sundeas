@@ -1,15 +1,36 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getPortfolio, getCash, tickerDisplay } from "@/lib/t212";
+import { getMarketData, type NewsArticle, type PriceTrend } from "@/lib/market-data";
 import { generateDailyInsight, saveInsight, type HoldingSummary } from "@/lib/insights";
 import { dailyDigestEmail } from "@/lib/emails/daily-digest";
 import { Resend } from "resend";
 import { NextRequest, NextResponse } from "next/server";
 
-// Cron job — runs daily at 9am UTC (vercel.json)
+// Cron job — runs daily at 8am UTC (vercel.json)
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 const FROM = process.env.RESEND_FROM!;
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL!;
+
+const FOCUS_LABELS: Record<number, string> = {
+  0: "Long-term perspective",
+  1: "Week ahead",
+  2: "Holding deep-dive",
+  3: "Risk & concentration",
+  4: "Diversification gaps",
+  5: "Weekly wrap",
+  6: "Investing concepts",
+};
+
+interface Holding {
+  portfolio_id: string;
+  ticker: string;
+  name: string | null;
+  quantity: number | null;
+  avg_buy_price: number | null;
+  current_price: number | null;
+  target_weight: number | null;
+}
 
 export async function GET(request: NextRequest) {
   const auth = request.headers.get("authorization");
@@ -19,31 +40,23 @@ export async function GET(request: NextRequest) {
 
   const admin = createAdminClient();
 
-  // Load all T212 portfolios
+  // Every portfolio — both Trading 212-connected and manual (manual holdings are already in the DB).
   const { data: portfolios } = await admin
     .from("portfolios")
-    .select("id, name, user_id, t212_api_key, t212_api_secret")
-    .eq("source", "trading212")
-    .not("t212_api_key", "is", null);
+    .select("id, name, user_id, source, t212_api_key, t212_api_secret");
 
   if (!portfolios?.length) return NextResponse.json({ ok: true, synced: 0 });
 
-  let synced = 0;
-  let errors = 0;
-
-  const date = new Date().toLocaleDateString("en-GB", {
-    weekday: "long", day: "numeric", month: "long", year: "numeric",
-  });
-
+  // Step 1: pull fresh holdings + cash for every Trading 212-connected portfolio.
   for (const portfolio of portfolios) {
+    if (portfolio.source !== "trading212" || !portfolio.t212_api_key) continue;
     try {
       const secret = portfolio.t212_api_secret ?? undefined;
       const [positions, cash] = await Promise.all([
-        getPortfolio(portfolio.t212_api_key!, secret),
-        getCash(portfolio.t212_api_key!, secret),
+        getPortfolio(portfolio.t212_api_key, secret),
+        getCash(portfolio.t212_api_key, secret),
       ]);
 
-      // Upsert holdings
       const now = new Date().toISOString();
       const holdingsToUpsert = positions.map((pos) => ({
         portfolio_id: portfolio.id,
@@ -56,67 +69,112 @@ export async function GET(request: NextRequest) {
       }));
 
       if (holdingsToUpsert.length > 0) {
-        await admin
-          .from("holdings")
-          .upsert(holdingsToUpsert, { onConflict: "portfolio_id,ticker" });
+        await admin.from("holdings").upsert(holdingsToUpsert, { onConflict: "portfolio_id,ticker" });
       }
+      await admin.from("portfolios").update({ cash_available: cash.free + cash.invested }).eq("id", portfolio.id);
+    } catch (err) {
+      console.error(`T212 sync failed for portfolio ${portfolio.id}:`, err);
+    }
+  }
 
-      // Fetch target weights for drift calculation
-      const { data: savedHoldings } = await admin
-        .from("holdings")
-        .select("ticker, target_weight")
-        .eq("portfolio_id", portfolio.id);
+  // Step 2: load every holding (now up to date) across every portfolio.
+  const { data: allHoldings } = await admin
+    .from("holdings")
+    .select("portfolio_id, ticker, name, quantity, avg_buy_price, current_price, target_weight");
 
-      const targetMap = Object.fromEntries(
-        (savedHoldings ?? []).map((h) => [h.ticker, h.target_weight])
+  const holdingsByPortfolio = new Map<string, Holding[]>();
+  for (const h of (allHoldings ?? []) as Holding[]) {
+    const list = holdingsByPortfolio.get(h.portfolio_id) ?? [];
+    list.push(h);
+    holdingsByPortfolio.set(h.portfolio_id, list);
+  }
+
+  // Step 3: fetch news + price trend once per distinct ticker, shared across every portfolio that holds it.
+  const distinctTickers = [...new Set((allHoldings ?? []).map((h) => tickerDisplay(h.ticker)))];
+  const newsByTicker: Record<string, NewsArticle[]> = {};
+  const trendByTicker: Record<string, PriceTrend | null> = {};
+
+  for (const ticker of distinctTickers) {
+    const { news, trend } = await getMarketData(ticker);
+    newsByTicker[ticker] = news;
+    trendByTicker[ticker] = trend;
+
+    if (news.length > 0) {
+      await admin.from("news_items").upsert(
+        news.map((n) => ({
+          ticker,
+          headline: n.headline,
+          summary: n.summary,
+          url: n.url,
+          source: n.source,
+          sentiment_score: n.sentimentScore,
+          published_at: n.publishedAt,
+        })),
+        { onConflict: "ticker,url" }
+      );
+    }
+  }
+
+  // Step 4: generate + save an insight, and email the digest, per portfolio.
+  let synced = 0;
+  let errors = 0;
+  const date = new Date().toLocaleDateString("en-GB", {
+    weekday: "long", day: "numeric", month: "long", year: "numeric",
+  });
+
+  for (const portfolio of portfolios) {
+    const holdings = holdingsByPortfolio.get(portfolio.id) ?? [];
+    if (holdings.length === 0) continue;
+
+    try {
+      const totalValue = holdings.reduce(
+        (sum, h) => sum + (h.quantity ?? 0) * (h.current_price ?? 0), 0
+      );
+      const totalPnl = holdings.reduce(
+        (sum, h) => sum + (h.quantity ?? 0) * ((h.current_price ?? 0) - (h.avg_buy_price ?? 0)), 0
       );
 
-      // Build summary for AI
-      const totalValue = positions.reduce(
-        (sum, p) => sum + p.quantity * p.currentPrice, 0
+      const holdingSummaries: HoldingSummary[] = holdings
+        .map((h): HoldingSummary => {
+          const bareTicker = tickerDisplay(h.ticker);
+          const isTracked = h.quantity != null;
+          const value = isTracked ? h.quantity! * (h.current_price ?? 0) : undefined;
+          const allocationPct = isTracked && totalValue > 0 ? (value! / totalValue) * 100 : undefined;
+          const pnlPct =
+            isTracked && h.avg_buy_price
+              ? (((h.current_price ?? 0) - h.avg_buy_price) / h.avg_buy_price) * 100
+              : undefined;
+          return {
+            ticker: bareTicker,
+            name: h.name ?? bareTicker,
+            quantity: h.quantity,
+            avgBuyPrice: h.avg_buy_price,
+            currentPrice: h.current_price,
+            value,
+            allocationPct,
+            pnlPct,
+            targetWeight: h.target_weight,
+          };
+        })
+        .sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
+
+      const tickerNews = Object.fromEntries(
+        holdingSummaries.map((h) => [h.ticker, newsByTicker[h.ticker] ?? []])
       );
-      const totalPnl = positions.reduce(
-        (sum, p) => sum + p.quantity * (p.currentPrice - p.averagePrice), 0
+      const tickerTrend = Object.fromEntries(
+        holdingSummaries.map((h) => [h.ticker, trendByTicker[h.ticker] ?? null])
       );
 
-      const holdingSummaries: HoldingSummary[] = positions.map((pos) => {
-        const value = pos.quantity * pos.currentPrice;
-        const allocationPct = totalValue > 0 ? (value / totalValue) * 100 : 0;
-        const pnlPct = pos.averagePrice > 0
-          ? ((pos.currentPrice - pos.averagePrice) / pos.averagePrice) * 100
-          : 0;
-        return {
-          ticker: pos.ticker,
-          name: tickerDisplay(pos.ticker),
-          quantity: pos.quantity,
-          avgBuyPrice: pos.averagePrice,
-          currentPrice: pos.currentPrice,
-          value,
-          allocationPct,
-          pnlPct,
-          targetWeight: targetMap[pos.ticker] ?? null,
-        };
-      }).sort((a, b) => b.value - a.value);
-
-      // Generate AI insight and persist it
       const todayDate = new Date().toISOString();
-      const insight = await generateDailyInsight(holdingSummaries, totalValue, "GBP", todayDate);
+      const insight = await generateDailyInsight(
+        holdingSummaries, totalValue, "GBP", todayDate, tickerNews, tickerTrend
+      );
       await saveInsight(portfolio.id, insight);
 
-      // Resolve user email via admin auth API
       const { data: { user: authUser } } = await admin.auth.admin.getUserById(portfolio.user_id);
       const userEmail = authUser?.email;
       if (userEmail) {
-        const focusLabels: Record<number, string> = {
-          0: "Long-term perspective",
-          1: "Week ahead",
-          2: "Holding deep-dive",
-          3: "Risk & concentration",
-          4: "Diversification gaps",
-          5: "Weekly wrap",
-          6: "Investing concepts",
-        };
-        const dayFocus = focusLabels[new Date().getDay()];
+        const dayFocus = FOCUS_LABELS[new Date().getDay()];
         await resend.emails.send({
           from: FROM,
           to: userEmail,
@@ -136,10 +194,10 @@ export async function GET(request: NextRequest) {
 
       synced++;
     } catch (err) {
-      console.error(`Sync failed for portfolio ${portfolio.id}:`, err);
+      console.error(`Insight/email failed for portfolio ${portfolio.id}:`, err);
       errors++;
     }
   }
 
-  return NextResponse.json({ ok: true, synced, errors });
+  return NextResponse.json({ ok: true, synced, errors, tickers: distinctTickers.length });
 }

@@ -84,6 +84,7 @@ create table if not exists portfolios (
   source text not null check (source in ('trading212', 'manual')),
   t212_api_key text,               -- stored server-side only, never sent to client
   t212_api_secret text,            -- optional Basic Auth secret (some T212 key types)
+  cash_available decimal,          -- T212 cash balance (synced) or user-entered (manual)
   created_at timestamptz not null default now(),
   unique (user_id, source)
 );
@@ -96,7 +97,7 @@ create table if not exists holdings (
   portfolio_id uuid references portfolios on delete cascade not null,
   ticker text not null,
   name text,
-  quantity decimal not null default 0,
+  quantity decimal,                -- null = watch-only (tracked for news/signal, not balance)
   avg_buy_price decimal,
   current_price decimal,
   target_weight decimal,           -- user-defined target allocation %
@@ -108,6 +109,39 @@ create table if not exists holdings (
 alter table holdings enable row level security;
 create policy "Users can manage own holdings" on holdings for all
   using (portfolio_id in (select id from portfolios where user_id = auth.uid()));
+
+
+-- ============================================================
+-- News & price trend (shared across users, fetched once per ticker/day)
+-- ============================================================
+
+create table if not exists news_items (
+  id uuid primary key default gen_random_uuid(),
+  ticker text not null,             -- bare ticker, e.g. "VWRP" (see lib/market-data.ts for symbol mapping)
+  headline text not null,
+  summary text,
+  url text not null,
+  source text,
+  sentiment_score decimal,
+  published_at timestamptz not null,
+  fetched_at timestamptz not null default now(),
+  unique (ticker, url)
+);
+
+alter table news_items enable row level security;
+create policy "Anyone can read news" on news_items for select using (true);
+-- Inserts come only from the cron job via the service-role client, which bypasses RLS.
+
+
+-- ============================================================
+-- Migration for the existing (already-populated) database
+-- Run this block once via the Supabase SQL editor against the live DB —
+-- the create-table-if-not-exists statements above are for a fresh install only.
+-- ============================================================
+
+alter table portfolios add column if not exists cash_available decimal;
+alter table holdings alter column quantity drop not null;
+alter table holdings alter column quantity drop default;
 
 
 -- ============================================================

@@ -47,6 +47,11 @@ export async function POST(request: NextRequest) {
         .upsert(holdingsToUpsert, { onConflict: "portfolio_id,ticker" });
     }
 
+    await admin
+      .from("portfolios")
+      .update({ cash_available: cash.free + cash.invested })
+      .eq("id", portfolio.id);
+
     return NextResponse.json({ ok: true, cash, count: positions.length });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Unknown error";

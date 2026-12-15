@@ -34,7 +34,8 @@ export function dailyDigestEmail({
 
   const holdingRows = holdings
     .map((h) => {
-      const pnlColour = h.pnlPct >= 0 ? "#059669" : "#dc2626";
+      const isTracked = h.allocationPct != null && h.pnlPct != null;
+      const pnlColour = isTracked && h.pnlPct! >= 0 ? "#059669" : "#dc2626";
       const sig = signalMap.get(h.ticker);
       const sigStyle = sig ? SIGNAL_STYLE[sig.verdict] : null;
       const signalBadge = sig && sigStyle
@@ -48,8 +49,8 @@ export function dailyDigestEmail({
       return `
       <tr style="border-bottom:${sig ? "none" : "1px solid #fde4cc"};">
         <td style="padding:10px 0 ${sig ? "2px" : "10px"};font-size:13px;color:#1c0f08;font-weight:600;">${h.name}${signalBadge}</td>
-        <td style="padding:10px 0 ${sig ? "2px" : "10px"};font-size:13px;color:#9a6e58;text-align:right;">${h.allocationPct.toFixed(1)}%</td>
-        <td style="padding:10px 0 ${sig ? "2px" : "10px"};font-size:13px;color:${pnlColour};text-align:right;">${h.pnlPct >= 0 ? "+" : ""}${h.pnlPct.toFixed(1)}%</td>
+        <td style="padding:10px 0 ${sig ? "2px" : "10px"};font-size:13px;color:#9a6e58;text-align:right;">${isTracked ? `${h.allocationPct!.toFixed(1)}%` : "watching"}</td>
+        <td style="padding:10px 0 ${sig ? "2px" : "10px"};font-size:13px;color:${pnlColour};text-align:right;">${isTracked ? `${h.pnlPct! >= 0 ? "+" : ""}${h.pnlPct!.toFixed(1)}%` : "—"}</td>
       </tr>${rationaleRow}`;
     })
     .join("");

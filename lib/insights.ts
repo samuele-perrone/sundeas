@@ -1,17 +1,19 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { createAdminClient } from "@/lib/supabase/admin";
+import type { NewsArticle, PriceTrend } from "@/lib/market-data";
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
 export interface HoldingSummary {
   ticker: string;
   name: string;
-  quantity: number;
-  avgBuyPrice: number;
-  currentPrice: number;
-  value: number;
-  allocationPct: number;
-  pnlPct: number;
+  // Undefined/null for a watch-only holding — tracked for news/signal, not balance.
+  quantity?: number | null;
+  avgBuyPrice?: number | null;
+  currentPrice?: number | null;
+  value?: number;
+  allocationPct?: number;
+  pnlPct?: number;
   targetWeight?: number | null;
 }
 
@@ -68,7 +70,9 @@ export async function generateDailyInsight(
   holdings: HoldingSummary[],
   totalValue: number,
   currency = "GBP",
-  date?: string
+  date?: string,
+  newsByTicker: Record<string, NewsArticle[]> = {},
+  trendByTicker: Record<string, PriceTrend | null> = {}
 ): Promise<PortfolioInsight> {
   const today = date ? new Date(date) : new Date();
   const dayOfWeek = today.getDay();
@@ -76,24 +80,45 @@ export async function generateDailyInsight(
   const dateStr = today.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
   const holdingsList = holdings
-    .map(
-      (h) =>
-        `- ${h.name} (${h.ticker}): ${h.allocationPct.toFixed(1)}% of portfolio` +
-        `, P&L ${h.pnlPct >= 0 ? "+" : ""}${h.pnlPct.toFixed(1)}%` +
-        (h.targetWeight ? `, target ${h.targetWeight}%` : "")
-    )
+    .map((h) => {
+      const sizeLine =
+        h.quantity != null && h.allocationPct != null && h.pnlPct != null
+          ? `${h.allocationPct.toFixed(1)}% of portfolio, P&L ${h.pnlPct >= 0 ? "+" : ""}${h.pnlPct.toFixed(1)}%`
+          : "watch-only — no position size tracked";
+      return `- ${h.name} (${h.ticker}): ${sizeLine}` + (h.targetWeight ? `, target ${h.targetWeight}%` : "");
+    })
     .join("\n");
+
+  const marketDataBlock = holdings
+    .map((h) => {
+      const trend = trendByTicker[h.ticker];
+      const news = newsByTicker[h.ticker] ?? [];
+      const trendLine = trend
+        ? `Price trend: ${trend.changePct7d != null ? `${trend.changePct7d >= 0 ? "+" : ""}${trend.changePct7d.toFixed(1)}% over 7 days` : "n/a"}, ${trend.changePct30d != null ? `${trend.changePct30d >= 0 ? "+" : ""}${trend.changePct30d.toFixed(1)}% over 30 days` : "n/a"}.`
+        : "Price trend: no data available.";
+      const newsLines = news.length
+        ? news
+            .slice(0, 3)
+            .map((n) => `  - "${n.headline}" (${n.source}, ${new Date(n.publishedAt).toLocaleDateString("en-GB")})`)
+            .join("\n")
+        : "  - No recent news found.";
+      return `${h.ticker}:\n${trendLine}\n${newsLines}`;
+    })
+    .join("\n\n");
 
   const insightPrompt = `You are an investment education assistant. Today is ${dateStr}.
 
 Portfolio (total value: ${currency} ${totalValue.toLocaleString("en-GB", { minimumFractionDigits: 2 })}):
 ${holdingsList}
 
+Recent news and price trend per holding (real data — use this, not general knowledge of these assets):
+${marketDataBlock}
+
 TODAY'S FOCUS: ${focus.label}
 ${focus.instruction}
 
 Respond with a JSON object with exactly these five fields:
-- "marketContext": 2-3 sentences — follow the focus instructions above.
+- "marketContext": 2-3 sentences — follow the focus instructions above, grounded in the real news/trend data given.
 - "assessment": 2-3 sentences — follow the focus instructions above.
 - "recommendation": 1-2 sentences — follow the focus instructions above.
 - "riskNote": 1 sentence on the single most relevant risk given today's focus angle.
@@ -101,14 +126,17 @@ Respond with a JSON object with exactly these five fields:
 
 Important: frame everything as educational information, not personal financial advice. Do not say "you should" — use "it may be worth considering", "historically", "educational context" or similar language. Be specific and concrete — avoid generic statements that would apply to any portfolio. Make the content genuinely different from a generic daily briefing.`;
 
-  const signalsPrompt = `For each holding below, give an educational signal based on current conditions and portfolio allocation. Reply with ONLY a valid JSON array — no other text.
+  const signalsPrompt = `For each holding below, give a BUY/SELL/HOLD signal based on the REAL recent news and price trend data provided — not general knowledge of the asset. Reply with ONLY a valid JSON array — no other text.
 
 Holdings:
 ${holdingsList}
 
-Each item: {"ticker":"<exact ticker>","verdict":"BUY"|"SELL"|"HOLD","rationale":"<max 8 words, no quotes>"}
+Recent news and price trend per holding:
+${marketDataBlock}
 
-Example: [{"ticker":"VWRP_EQ","verdict":"HOLD","rationale":"well diversified core holding"},{"ticker":"AAPL_US_EQ","verdict":"BUY","rationale":"strong momentum and reasonable valuation"}]`;
+Each item: {"ticker":"<exact ticker>","verdict":"BUY"|"SELL"|"HOLD","rationale":"<max 8 words, no quotes, reference the news or trend>"}
+
+Example: [{"ticker":"VWRP","verdict":"HOLD","rationale":"flat trend, no material news this week"},{"ticker":"ANT","verdict":"BUY","rationale":"up 6% on strong earnings this week"}]`;
 
   const [insightMsg, signalsMsg] = await Promise.all([
     anthropic.messages.create({
