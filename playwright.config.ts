@@ -12,7 +12,8 @@ import fs from "node:fs";
 const PORT = 3123;
 const baseURL = process.env.E2E_BASE_URL ?? `http://localhost:${PORT}`;
 export const AUTH_FILE = "e2e/.auth/user.json";
-const hasAuth = fs.existsSync(AUTH_FILE);
+// The saved session holds cookies for the deployed site, so it only applies with E2E_BASE_URL.
+const hasAuth = fs.existsSync(AUTH_FILE) && !!process.env.E2E_BASE_URL;
 
 const sizes = [
   { name: "phone-small", use: { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } },

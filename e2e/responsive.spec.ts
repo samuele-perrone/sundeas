@@ -72,7 +72,10 @@ test.describe("public pages", () => {
 });
 
 test.describe("signed-in pages", () => {
-  test.skip(!fs.existsSync(AUTH_FILE), `needs a saved session in ${AUTH_FILE} (see e2e/README.md)`);
+  test.skip(
+    !fs.existsSync(AUTH_FILE) || !process.env.E2E_BASE_URL,
+    `needs a saved session in ${AUTH_FILE} and E2E_BASE_URL (see e2e/README.md)`
+  );
 
   for (const path of ["/dashboard", "/settings"]) {
     for (const scheme of ["light", "dark"] as const) {
