@@ -17,21 +17,31 @@ export default function OpengraphImage() {
           flexDirection: "column",
           justifyContent: "space-between",
           padding: "72px 80px",
-          background: "#0b1730",
+          background: "#1e3a8a",
           color: "#ffffff",
           fontFamily: "sans-serif",
         }}
       >
-        <div style={{ fontSize: 44, fontWeight: 700, letterSpacing: -1 }}>{SITE_NAME}</div>
+        <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
+          <svg width="64" height="64" viewBox="0 0 40 40">
+            <g fill="none" stroke="#ffffff" strokeWidth="2.5" strokeLinecap="round">
+              <path d="M9 22a11 11 0 0 1 22 0" />
+              <line x1="4" y1="26.5" x2="36" y2="26.5" />
+              <line x1="10" y1="31.5" x2="30" y2="31.5" />
+              <line x1="15" y1="36.5" x2="25" y2="36.5" />
+            </g>
+          </svg>
+          <div style={{ fontSize: 52, fontWeight: 700, letterSpacing: -2 }}>{SITE_NAME.toLowerCase()}</div>
+        </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
           <div style={{ fontSize: 76, fontWeight: 700, lineHeight: 1.05, letterSpacing: -2 }}>
             {SITE_TAGLINE}
           </div>
-          <div style={{ fontSize: 32, color: "#aebbd3" }}>
+          <div style={{ fontSize: 32, color: "#d4dcf0" }}>
             Your portfolio, the news behind it, and plain-English AI insights.
           </div>
         </div>
-        <div style={{ fontSize: 22, color: "#7f8fab" }}>sundeas.com · Educational information, not financial advice</div>
+        <div style={{ fontSize: 22, color: "#b4c0dc" }}>sundeas.com · Educational information, not financial advice</div>
       </div>
     ),
     size

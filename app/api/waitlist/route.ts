@@ -64,9 +64,7 @@ function confirmationEmail(appUrl: string) {
       <table width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
 
         <tr><td style="padding-bottom:32px;">
-          <span style="font-size:22px;font-weight:700;color:#0b1730;">
-            Sundeas
-          </span>
+          <img src="${APP_URL}/apple-icon" width="28" height="28" alt="" style="display:inline-block;vertical-align:middle;border-radius:6px;border:0;"><span style="display:inline-block;vertical-align:middle;margin-left:8px;font-size:22px;font-weight:700;letter-spacing:-0.5px;color:#1e3a8a;">sundeas</span>
         </td></tr>
 
         <tr><td style="background:#fff;border:1px solid #e1e7f0;border-radius:16px;padding:36px;">

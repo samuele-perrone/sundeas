@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Logo from "@/app/components/Logo";
 
 export const metadata = {
   title: "Disclaimer",
@@ -47,8 +48,8 @@ export default function DisclaimerPage() {
       {/* Simple header */}
       <header className="border-b border-[var(--border)] bg-[var(--surface)]">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-6 py-4">
-          <Link href="/" className="text-base font-bold tracking-tight text-[var(--foreground)]">
-            Sundeas
+          <Link href="/" aria-label="Sundeas — home">
+            <Logo />
           </Link>
           <Link href="/" className="text-sm text-[var(--muted)] hover:text-[var(--foreground)]">
             ← Back

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Logo from "@/app/components/Logo";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 
 export const metadata = { alternates: { canonical: "/" } };
@@ -45,9 +46,7 @@ export default function Home() {
       {/* Nav */}
       <header className="sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur-sm">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-          <span className="text-lg font-bold tracking-tight text-[var(--foreground)]">
-            Sundeas
-          </span>
+          <Logo size="md" />
           <a
             href="#waitlist"
             className="rounded-full bg-[var(--accent)] px-5 py-2 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90"

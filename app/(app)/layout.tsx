@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import SignOutButton from "@/app/components/SignOutButton";
 import AppFooter from "@/app/components/AppFooter";
 import Link from "next/link";
+import Logo from "@/app/components/Logo";
 
 // Signed-in pages: keep them out of search results.
 export const metadata = { robots: { index: false, follow: false } };
@@ -23,8 +24,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="flex min-h-screen flex-col bg-[var(--background)]">
       <header className="sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur-sm">
         <div className="mx-auto flex max-w-5xl items-center gap-6 px-6 py-4">
-          <Link href="/dashboard" className="text-base font-bold tracking-tight text-[var(--foreground)] shrink-0">
-            Sundeas
+          <Link href="/dashboard" className="shrink-0" aria-label="Sundeas — dashboard">
+            <Logo />
           </Link>
 
           <nav className="flex flex-1 items-center gap-1">

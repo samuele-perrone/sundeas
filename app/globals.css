@@ -8,6 +8,7 @@
   --color-muted: var(--muted);
   --color-accent: var(--accent);
   --font-sans: var(--font-geist-sans);
+  --font-display: var(--font-space-grotesk);
 }
 
 :root {

@@ -65,9 +65,7 @@ export function dailyDigestEmail({
 
         <!-- Logo -->
         <tr><td style="padding-bottom:28px;">
-          <span style="font-size:20px;font-weight:700;color:#0b1730;">
-            Sundeas
-          </span>
+          <img src="${appUrl}/apple-icon" width="26" height="26" alt="" style="display:inline-block;vertical-align:middle;border-radius:6px;border:0;"><span style="display:inline-block;vertical-align:middle;margin-left:8px;font-size:20px;font-weight:700;letter-spacing:-0.5px;color:#1e3a8a;">sundeas</span>
           <span style="font-size:13px;color:#5b6b82;margin-left:10px;">${date}</span>
           ${focusLabel ? `<br><span style="display:inline-block;margin-top:8px;font-size:11px;font-weight:600;color:#1e3a8a;text-transform:uppercase;letter-spacing:.08em;">Today: ${focusLabel}</span>` : ""}
         </td></tr>
