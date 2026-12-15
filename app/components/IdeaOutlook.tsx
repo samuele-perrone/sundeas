@@ -15,14 +15,14 @@ export default function IdeaOutlookPanel({ outlook }: { outlook: IdeaOutlook }) 
   const d7 = pct(outlook.trend7d);
   const d30 = pct(outlook.trend30d);
   return (
-    <div className="mt-2 flex flex-col gap-1.5">
-      <p className="text-sm leading-relaxed text-[var(--foreground)]">
-        <strong className="font-semibold">Why it could rise:</strong> {outlook.upside}
+    <div className="mt-3 flex flex-col gap-2">
+      <p className="text-[15px] leading-relaxed text-[var(--foreground)]">
+        <strong className="font-bold">Why it could rise:</strong> {outlook.upside}
       </p>
-      <p className="text-sm leading-relaxed text-[var(--foreground)]">
-        <strong className="font-semibold">What could hold it back:</strong> {outlook.risks}
+      <p className="text-[15px] leading-relaxed text-[var(--foreground)]">
+        <strong className="font-bold">What could hold it back:</strong> {outlook.risks}
       </p>
-      <p className="text-xs text-[var(--muted)]">
+      <p className="text-sm text-[var(--muted)]">
         News tone: {outlook.tone}
         {d7 && ` · 7 days ${d7}`}
         {d30 && ` · 30 days ${d30}`}

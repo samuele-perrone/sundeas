@@ -43,21 +43,45 @@ export function dailyDigestEmail({
       const signalBadge = sig && sigStyle
         ? `<span style="display:inline-block;margin-left:6px;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700;background:${sigStyle.bg};color:${sigStyle.color};">${sig.verdict}</span>`
         : "";
-      const marketLine = h.marketHours
-        ? `<div style="margin-top:2px;font-size:11px;color:#5b6b82;font-style:normal;">${h.marketHours}</div>`
-        : "";
-      const rationaleRow = sig || marketLine
-        ? `<tr style="border-bottom:1px solid #e1e7f0;">
-            <td colspan="3" style="padding:0 0 8px;font-size:11px;color:#5b6b82;">${sig ? `<em>${sig.rationale}</em>` : ""}${marketLine}</td>
-           </tr>`
-        : "";
       return `
-      <tr style="border-bottom:${sig || marketLine ? "none" : "1px solid #e1e7f0"};">
-        <td style="padding:10px 0 ${sig || marketLine ? "2px" : "10px"};font-size:13px;color:#0b1730;font-weight:600;">${h.name}${signalBadge}</td>
-        <td style="padding:10px 0 ${sig ? "2px" : "10px"};font-size:13px;color:#5b6b82;text-align:right;">${isTracked ? `${h.allocationPct!.toFixed(1)}%` : "watching"}</td>
-        <td style="padding:10px 0 ${sig ? "2px" : "10px"};font-size:13px;color:${pnlColour};text-align:right;">${isTracked ? `${h.pnlPct! >= 0 ? "+" : ""}${h.pnlPct!.toFixed(1)}%` : "—"}</td>
-      </tr>${rationaleRow}`;
+      <tr style="border-bottom:1px solid #e1e7f0;">
+        <td style="padding:10px 0;font-size:13px;color:#0b1730;font-weight:600;">${h.name}${signalBadge}</td>
+        <td style="padding:10px 0;font-size:13px;color:#5b6b82;text-align:right;">${isTracked ? `${h.allocationPct!.toFixed(1)}%` : "watching"}</td>
+        <td style="padding:10px 0;font-size:13px;color:${pnlColour};text-align:right;">${isTracked ? `${h.pnlPct! >= 0 ? "+" : "−"}${Math.abs(h.pnlPct!).toFixed(1)}%` : "—"}</td>
+      </tr>`;
     })
+    .join("");
+
+  // "Your holdings" detail: one entry per holding that has a signal, same layout as potential buys.
+  const holdingItems = holdings
+    .map((h) => ({ h, sig: signalMap.get(displayTicker(h.ticker).toUpperCase()) }))
+    .filter((x): x is { h: HoldingSummary; sig: HoldingSignal } => !!x.sig)
+    .map(({ h, sig }, i) =>
+      briefingItemHtml({
+        index: i + 1,
+        name: h.name,
+        badge: SIGNAL_STYLE[sig.verdict] ? { text: sig.verdict, ...SIGNAL_STYLE[sig.verdict] } : undefined,
+        marketLine: h.marketHours ?? null,
+        body: sig.rationale,
+        outlook: sig.upside && sig.risks && sig.tone
+          ? { tone: sig.tone, upside: sig.upside, risks: sig.risks, trend7d: sig.trend7d ?? null, trend30d: sig.trend30d ?? null }
+          : null,
+      })
+    )
+    .join("");
+
+  const buyItems = (insight.suggestions ?? [])
+    .map((s, i) =>
+      briefingItemHtml({
+        index: i + 1,
+        ticker: s.exampleTicker,
+        name: s.exampleName ?? s.title,
+        subtitle: s.exampleName ? s.title : null,
+        marketLine: s.exampleTicker ? marketHoursLine(s.exampleTicker) : null,
+        body: s.reason,
+        outlook: s.outlook ?? null,
+      })
+    )
     .join("");
 
   return `<!DOCTYPE html>
@@ -97,28 +121,29 @@ export function dailyDigestEmail({
             </tr>
             ${holdingRows}
           </table>
-          <p style="margin:10px 0 0;font-size:11px;color:#5b6b82;">Market open/close times are UK time, as of when this email was sent.</p>
         </td></tr>
 
         <!-- Spacer -->
         <tr><td style="height:16px;"></td></tr>
 
+        <!-- Your holdings: signal + why it could rise / what could hold it back (same layout as the dashboard) -->
+        ${holdingItems ? `
+        <tr><td style="background:#fff;border:1px solid #e1e7f0;border-radius:16px;padding:24px 28px;">
+          <p style="margin:0 0 4px;font-size:11px;font-weight:700;color:#1e3a8a;text-transform:uppercase;letter-spacing:.08em;">Your holdings: what could move them</p>
+          <p style="margin:0 0 16px;font-size:12px;color:#5b6b82;">Market times in UK time, as of sending</p>
+          ${holdingItems}
+          <p style="margin:0;font-size:11px;color:#5b6b82;">Signals are educational, not personal recommendations. This is not financial advice. Past performance is not a guarantee of future results.</p>
+        </td></tr>
+
+        <!-- Spacer -->
+        <tr><td style="height:12px;"></td></tr>` : ""}
+
         <!-- Potential buys to research: same list as the dashboard (both read this briefing) -->
-        ${insight.suggestions?.length ? `
+        ${buyItems ? `
         <tr><td style="background:#fff;border:1px solid #e1e7f0;border-radius:16px;padding:24px 28px;">
           <p style="margin:0 0 4px;font-size:11px;font-weight:700;color:#1e3a8a;text-transform:uppercase;letter-spacing:.08em;">Potential buys to research</p>
           <p style="margin:0 0 16px;font-size:12px;color:#5b6b82;">As of this briefing · also on your dashboard · market times in UK time, as of sending</p>
-          ${insight.suggestions.map((s, i) => `
-          <div style="margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid #e1e7f0;">
-            <p style="margin:0 0 4px;font-size:14px;font-weight:700;color:#0b1730;">${i + 1}. ${s.exampleTicker ? `<span style="display:inline-block;margin-right:6px;padding:1px 7px;border-radius:6px;background:#eef2fa;color:#1e3a8a;font-size:12px;font-weight:700;">${s.exampleTicker}</span>` : ""}${s.exampleName ?? s.title}</p>
-            ${s.exampleName ? `<p style="margin:0 0 4px;font-size:12px;color:#5b6b82;">${s.title}</p>` : ""}
-            ${s.exampleTicker && marketHoursLine(s.exampleTicker) ? `<p style="margin:0 0 6px;font-size:11px;color:#5b6b82;">${marketHoursLine(s.exampleTicker)}</p>` : ""}
-            <p style="margin:0;font-size:13px;line-height:1.6;color:#5b6b82;">${s.reason}</p>
-            ${s.outlook ? `
-            <p style="margin:8px 0 0;font-size:12px;line-height:1.6;color:#0b1730;"><strong>Why it could rise:</strong> ${s.outlook.upside}</p>
-            <p style="margin:4px 0 0;font-size:12px;line-height:1.6;color:#0b1730;"><strong>What could hold it back:</strong> ${s.outlook.risks}</p>
-            <p style="margin:4px 0 0;font-size:11px;color:#5b6b82;">News tone: ${s.outlook.tone}${s.outlook.trend7d != null ? ` · 7 days ${s.outlook.trend7d >= 0 ? "+" : "−"}${Math.abs(s.outlook.trend7d).toFixed(1)}%` : ""}${s.outlook.trend30d != null ? ` · 30 days ${s.outlook.trend30d >= 0 ? "+" : "−"}${Math.abs(s.outlook.trend30d).toFixed(1)}%` : ""}</p>` : ""}
-          </div>`).join("")}
+          ${buyItems}
           <p style="margin:0;font-size:11px;color:#5b6b82;">Ideas to research, not personal recommendations. Check the factsheet, costs and whether it suits you before investing. This is not financial advice. Past performance is not a guarantee of future results.</p>
         </td></tr>
 
@@ -170,4 +195,34 @@ export function dailyDigestEmail({
   </table>
 </body>
 </html>`;
+}
+
+/**
+ * One numbered entry, same layout as app/components/BriefingItem.tsx on the dashboard:
+ * number, ticker chip, name, badge / subtitle / market hours / body /
+ * "Why it could rise" / "What could hold it back" / "News tone · 7 days · 30 days".
+ */
+function briefingItemHtml(item: {
+  index: number;
+  ticker?: string | null;
+  name: string;
+  subtitle?: string | null;
+  badge?: { text: string; bg: string; color: string };
+  marketLine?: string | null;
+  body?: string | null;
+  outlook?: { tone: string; upside: string; risks: string; trend7d: number | null; trend30d: number | null } | null;
+}) {
+  const pct = (v: number | null) => (v == null ? "" : `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(1)}%`);
+  const o = item.outlook;
+  return `
+          <div style="margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid #e1e7f0;">
+            <p style="margin:0 0 4px;font-size:15px;font-weight:700;color:#0b1730;">${item.index}. ${item.ticker ? `<span style="display:inline-block;margin-right:6px;padding:1px 7px;border-radius:6px;background:#eef2fa;color:#1e3a8a;font-size:12px;font-weight:700;">${item.ticker}</span>` : ""}${item.name}${item.badge ? ` <span style="display:inline-block;margin-left:6px;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700;vertical-align:middle;background:${item.badge.bg};color:${item.badge.color};">${item.badge.text}</span>` : ""}</p>
+            ${item.subtitle ? `<p style="margin:0 0 2px;font-size:13px;color:#5b6b82;">${item.subtitle}</p>` : ""}
+            ${item.marketLine ? `<p style="margin:0 0 6px;font-size:12px;color:#5b6b82;">${item.marketLine}</p>` : ""}
+            ${item.body ? `<p style="margin:0;font-size:14px;line-height:1.6;color:#5b6b82;">${item.body}</p>` : ""}
+            ${o ? `
+            <p style="margin:10px 0 0;font-size:13px;line-height:1.6;color:#0b1730;"><strong>Why it could rise:</strong> ${o.upside}</p>
+            <p style="margin:6px 0 0;font-size:13px;line-height:1.6;color:#0b1730;"><strong>What could hold it back:</strong> ${o.risks}</p>
+            <p style="margin:6px 0 0;font-size:12px;color:#5b6b82;">News tone: ${o.tone}${o.trend7d != null ? ` · 7 days ${pct(o.trend7d)}` : ""}${o.trend30d != null ? ` · 30 days ${pct(o.trend30d)}` : ""}</p>` : ""}
+          </div>`;
 }

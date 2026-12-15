@@ -23,7 +23,16 @@ const InsightSchema = z.object({
   suggestions: z.array(z.object({ title: z.string(), reason: z.string(), exampleTicker: z.string().nullable() })),
 });
 const SignalsSchema = z.object({
-  signals: z.array(z.object({ ticker: z.string(), verdict: z.enum(["BUY", "SELL", "HOLD"]), rationale: z.string() })),
+  signals: z.array(
+    z.object({
+      ticker: z.string(),
+      verdict: z.enum(["BUY", "SELL", "HOLD"]),
+      rationale: z.string(),
+      tone: z.enum(["positive", "mixed", "negative"]),
+      upside: z.string(),
+      risks: z.string(),
+    })
+  ),
 });
 const OutlooksSchema = z.object({
   outlooks: z.array(
@@ -93,6 +102,13 @@ export interface HoldingSignal {
   ticker: string;
   verdict: 'BUY' | 'SELL' | 'HOLD';
   rationale: string; // one short phrase, max 10 words
+  // Same "why it could rise / what could hold it back" view the potential buys get.
+  // Optional: briefings saved before 2026-12-15 21:30 don't have them.
+  tone?: "positive" | "mixed" | "negative";
+  upside?: string;
+  risks?: string;
+  trend7d?: number | null;
+  trend30d?: number | null;
 }
 
 /** Balanced, data-grounded view on an idea's example ETF. Not a forecast. */
@@ -236,20 +252,35 @@ ${marketDataBlock}
 
 ${etfNewsNote}
 
-One entry per holding in "signals": "ticker" exactly as written above, "verdict", and "rationale" (at most 8 words, referencing the specific news or trend). Use no figures except those in the data above.`;
+One entry per holding in "signals":
+- "ticker" exactly as written above, and "verdict"
+- "rationale": at most 8 words, referencing the specific news or trend
+- "tone": the tone of this holding's recent news and trend ("positive", "mixed" or "negative"), not a prediction
+- "upside": 1-2 sentences on what in this news or trend could support the price rising
+- "risks": 1 sentence on what could hold it back
+
+Rules: use no figures except those in the data above, and name the specific news you rely on. Never forecast a price, a percentage gain or a target, and never say it "will" rise; use "could", "may", "if". If a holding has no news, say so in "upside" and base it on the trend alone. Plain English, educational, never "you should".`;
 
   const [insightResult, signalsResult] = await Promise.all([
     askChecked(InsightSchema, insightPrompt, 16000, "Insight", (v) => [
       v.marketContext, v.assessment, v.recommendation, v.riskNote, ...v.suggestions.flatMap((x) => [x.title, x.reason]),
     ]),
     // Signals are secondary: a failure here shouldn't lose the whole briefing.
-    askChecked(SignalsSchema, signalsPrompt, 8000, "Signals", (v) => v.signals.map((x) => x.rationale)).catch((err) => {
+    askChecked(SignalsSchema, signalsPrompt, 10000, "Signals", (v) =>
+      v.signals.flatMap((x) => [x.rationale, x.upside, x.risks])
+    ).catch((err) => {
       console.error(err);
-      return { value: { signals: [] }, unsourced: [] as string[] };
+      return { value: { signals: [] as z.infer<typeof SignalsSchema>["signals"] }, unsourced: [] as string[] };
     }),
   ]);
 
   const { value: insight, unsourced } = insightResult;
+  // The model may answer "VWRP" for the data key "VWRPl": match on the London-suffix-free form.
+  const norm = (t: string) => t.split("_")[0].replace(/^([A-Z0-9.]+)l$/, "$1").toUpperCase();
+  const trendFor = (t: string) => {
+    const key = Object.keys(trendByTicker).find((k) => norm(k) === norm(t));
+    return key ? trendByTicker[key] : null;
+  };
   const clean = (t: string) => dropSentencesWith(t, unsourced);
 
   return {
@@ -264,10 +295,17 @@ One entry per holding in "signals": "ticker" exactly as written above, "verdict"
       return { title: x.title, reason: clean(x.reason), exampleTicker: entry ? t : null, exampleName: entry?.name };
     }),
     // A rationale is one short phrase, so drop a signal's rationale rather than part of it.
-    holdingSignals: signalsResult.value.signals.map((x) => ({
-      ...x,
-      rationale: signalsResult.unsourced.some((f) => x.rationale.includes(f)) ? "" : x.rationale,
-    })),
+    holdingSignals: signalsResult.value.signals.map((x) => {
+      const trend = trendFor(x.ticker);
+      return {
+        ...x,
+        rationale: signalsResult.unsourced.some((f) => x.rationale.includes(f)) ? "" : x.rationale,
+        upside: dropSentencesWith(x.upside, signalsResult.unsourced),
+        risks: dropSentencesWith(x.risks, signalsResult.unsourced),
+        trend7d: trend?.changePct7d ?? null,
+        trend30d: trend?.changePct30d ?? null,
+      };
+    }),
   };
 }
 

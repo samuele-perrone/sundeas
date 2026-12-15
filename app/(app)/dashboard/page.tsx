@@ -5,17 +5,12 @@ import DisconnectButton from "@/app/components/DisconnectButton";
 import SignalBadge from "@/app/components/SignalBadge";
 import SuggestionDisclaimer from "@/app/components/SuggestionDisclaimer";
 import { displayTicker } from "@/lib/t212";
-import IdeaOutlookPanel from "@/app/components/IdeaOutlook";
 import MarketHours from "@/app/components/MarketHours";
-import type { IdeaOutlook } from "@/lib/insights";
+import BriefingItem from "@/app/components/BriefingItem";
+import type { HoldingSignal, IdeaOutlook } from "@/lib/insights";
 
 export const metadata = { title: "Dashboard" };
 
-interface HoldingSignal {
-  ticker: string;
-  verdict: "BUY" | "SELL" | "HOLD";
-  rationale: string;
-}
 
 export default async function PortfolioPage() {
   const supabase = await createClient();
@@ -254,6 +249,45 @@ export default async function PortfolioPage() {
         Prices are updated when you sync and may be delayed. Do not rely on them for trading decisions. Market open/close times are UK time and exclude pre- and after-hours trading.
       </p>
 
+      {/* Your holdings: signal + why it could rise / what could hold it back (same layout as the email) */}
+      {insight?.holdingSignals && insight.holdingSignals.length > 0 && (
+        <section aria-labelledby="your-holdings" className="mt-8 flex flex-col gap-4">
+          <h2 id="your-holdings" className="text-base font-semibold text-[var(--foreground)]">
+            Your holdings: what could move them
+          </h2>
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+            <ol className="flex flex-col gap-5">
+              {[...tracked, ...watching]
+                .map((h) => ({ h, signal: signalMap.get(displayTicker(h.ticker).toUpperCase()) }))
+                .filter((x): x is { h: typeof x.h; signal: HoldingSignal } => !!x.signal)
+                .map(({ h, signal }, i) => (
+                  <BriefingItem
+                    key={h.id}
+                    index={i + 1}
+                    name={displayTicker(h.name ?? h.ticker)}
+                    marketTicker={h.ticker}
+                    verdict={signal.verdict}
+                    body={signal.rationale}
+                    outlook={
+                      signal.upside && signal.risks && signal.tone
+                        ? {
+                            tone: signal.tone,
+                            upside: signal.upside,
+                            risks: signal.risks,
+                            trend7d: signal.trend7d ?? null,
+                            trend30d: signal.trend30d ?? null,
+                            news: [], // the holding's news is in "Recent news" below
+                          }
+                        : null
+                    }
+                  />
+                ))}
+            </ol>
+            <SuggestionDisclaimer />
+          </div>
+        </section>
+      )}
+
       {/* Potential buys to research: the same list the morning email shows (both read this briefing) */}
       {insight?.suggestions && insight.suggestions.length > 0 && (
         <section aria-labelledby="potential-buys" className="mt-8 flex flex-col gap-4">
@@ -274,25 +308,16 @@ export default async function PortfolioPage() {
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
             <ol className="flex flex-col gap-5">
               {insight.suggestions.map((s, i) => (
-                <li key={i} className={`flex gap-3 ${i > 0 ? "border-t border-[var(--border)] pt-5" : ""}`}>
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--accent)]/10 text-xs font-bold text-[var(--accent)]">
-                    {i + 1}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="mb-1 flex flex-wrap items-center gap-2">
-                      {s.exampleTicker && (
-                        <span className="rounded-md bg-[var(--accent)]/10 px-2 py-0.5 text-xs font-bold text-[var(--accent)]">
-                          {s.exampleTicker}
-                        </span>
-                      )}
-                      <p className="text-sm font-semibold text-[var(--foreground)]">{s.exampleName ?? s.title}</p>
-                    </div>
-                    {s.exampleName && <p className="mb-1 text-xs text-[var(--muted)]">{s.title}</p>}
-                    {s.exampleTicker && <MarketHours ticker={s.exampleTicker} className="mb-2 flex" />}
-                    <p className="text-sm leading-relaxed text-[var(--muted)]">{s.reason}</p>
-                    {s.outlook && <IdeaOutlookPanel outlook={s.outlook} />}
-                  </div>
-                </li>
+                <BriefingItem
+                  key={i}
+                  index={i + 1}
+                  ticker={s.exampleTicker}
+                  name={s.exampleName ?? s.title}
+                  subtitle={s.exampleName ? s.title : null}
+                  marketTicker={s.exampleTicker}
+                  body={s.reason}
+                  outlook={s.outlook}
+                />
               ))}
             </ol>
             <p className="mt-5 border-t border-[var(--border)] pt-3 text-xs text-[var(--muted)]">
