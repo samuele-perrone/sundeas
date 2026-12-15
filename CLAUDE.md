@@ -16,7 +16,7 @@ Responsive tests live in `e2e/` (see `e2e/README.md`): no sideways overflow, tap
 
 **Stack:** Next.js 16 App Router · Supabase (Postgres + Auth + RLS) · Tailwind CSS v4 · Anthropic Claude API · Resend · Vercel
 
-Supabase project: **Sundeas** (`xlqnxdrhjyxouveqliln`, eu-west-1, free tier — auto-pauses when idle). Vercel project: `sundeas` (sundeas.com). The public schema also still contains the previous Open Banking app's tables (accounts, connections, goals, balance_snapshots, …) with real data — don't drop them without asking.
+Supabase project: **Sundeas** (`xlqnxdrhjyxouveqliln`, eu-west-1, free tier — auto-pauses when idle). Vercel project: `sundeas` (sundeas.com). The previous Open Banking app's tables were dropped on 2026-12-15 (local JSON backup in `backups/`, git-ignored).
 
 ### What this app does
 
