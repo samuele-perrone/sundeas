@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import SuggestionDisclaimer from "@/app/components/SuggestionDisclaimer";
 
-export const metadata = { title: "Dashboard — Sundeas" };
+export const metadata = { title: "Dashboard" };
 
 interface HoldingSignal {
   ticker: string;

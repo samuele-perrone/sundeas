@@ -4,6 +4,9 @@ import SignOutButton from "@/app/components/SignOutButton";
 import AppFooter from "@/app/components/AppFooter";
 import Link from "next/link";
 
+// Signed-in pages: keep them out of search results.
+export const metadata = { robots: { index: false, follow: false } };
+
 const NAV = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/portfolio", label: "Portfolio" },

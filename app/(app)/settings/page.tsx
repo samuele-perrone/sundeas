@@ -4,7 +4,7 @@ import ManualHoldingForm from "@/app/components/ManualHoldingForm";
 import CashAvailableForm from "@/app/components/CashAvailableForm";
 import DeleteHoldingButton from "@/app/components/DeleteHoldingButton";
 
-export const metadata = { title: "Settings — Sundeas" };
+export const metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
   const supabase = await createClient();

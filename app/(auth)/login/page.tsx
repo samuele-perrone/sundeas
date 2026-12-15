@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import LoginForm from "@/app/components/LoginForm";
 
-export const metadata = { title: "Sign in — Sundeas" };
+export const metadata = { title: "Sign in", robots: { index: false, follow: false } };
 
 export default function LoginPage() {
   return (

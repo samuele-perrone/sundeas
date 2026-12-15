@@ -1,4 +1,15 @@
 import Link from "next/link";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
+
+export const metadata = { alternates: { canonical: "/" } };
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "Organization", name: SITE_NAME, url: SITE_URL },
+    { "@type": "WebSite", name: SITE_NAME, url: SITE_URL, description: SITE_DESCRIPTION, inLanguage: "en-GB" },
+  ],
+};
 import WaitlistForm from "@/app/components/WaitlistForm";
 
 const steps = [
@@ -45,6 +56,10 @@ export default function Home() {
           </a>
         </div>
       </header>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
 
       <main className="flex flex-col flex-1">
         {/* Hero */}

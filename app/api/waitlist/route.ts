@@ -58,38 +58,38 @@ function confirmationEmail(appUrl: string) {
   return `<!DOCTYPE html>
 <html>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="margin:0;padding:0;background:#fef8f4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background:#fef8f4;padding:40px 16px;">
+<body style="margin:0;padding:0;background:#f6f8fb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f6f8fb;padding:40px 16px;">
     <tr><td align="center">
       <table width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
 
         <tr><td style="padding-bottom:32px;">
-          <span style="font-size:22px;font-weight:700;color:#1c0f08;">
+          <span style="font-size:22px;font-weight:700;color:#0b1730;">
             Sundeas
           </span>
         </td></tr>
 
-        <tr><td style="background:#fff;border:1px solid #fde4cc;border-radius:16px;padding:36px;">
-          <h1 style="margin:0 0 12px;font-size:22px;font-weight:700;color:#1c0f08;">
+        <tr><td style="background:#fff;border:1px solid #e1e7f0;border-radius:16px;padding:36px;">
+          <h1 style="margin:0 0 12px;font-size:22px;font-weight:700;color:#0b1730;">
             You&rsquo;re on the list.
           </h1>
-          <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#9a6e58;">
+          <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#5b6b82;">
             Thanks for signing up. We&rsquo;re building Sundeas for people who want
             to make their savings work harder — without needing to become an
             investing expert first.
           </p>
-          <p style="margin:0 0 28px;font-size:15px;line-height:1.6;color:#9a6e58;">
+          <p style="margin:0 0 28px;font-size:15px;line-height:1.6;color:#5b6b82;">
             We&rsquo;ll send you one email when early access opens. No spam, no
             newsletters in the meantime.
           </p>
           <a href="${appUrl}"
-            style="display:inline-block;background:#e8611a;color:#fff;font-size:14px;font-weight:600;text-decoration:none;padding:12px 28px;border-radius:999px;">
+            style="display:inline-block;background:#1e3a8a;color:#fff;font-size:14px;font-weight:600;text-decoration:none;padding:12px 28px;border-radius:999px;">
             Visit Sundeas →
           </a>
         </td></tr>
 
         <tr><td style="padding-top:28px;text-align:center;">
-          <p style="font-size:11px;color:#9a6e58;margin:0;">
+          <p style="font-size:11px;color:#5b6b82;margin:0;">
             Sundeas &nbsp;·&nbsp; Educational content only, not financial advice
           </p>
         </td></tr>

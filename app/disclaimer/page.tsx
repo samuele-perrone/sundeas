@@ -1,6 +1,10 @@
 import Link from "next/link";
 
-export const metadata = { title: "Disclaimer — Sundeas" };
+export const metadata = {
+  title: "Disclaimer",
+  description: "Sundeas provides educational information only — not regulated financial advice. Read the full disclaimer.",
+  alternates: { canonical: "/disclaimer" },
+};
 
 const sections = [
   {

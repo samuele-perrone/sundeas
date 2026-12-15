@@ -11,12 +11,12 @@
 }
 
 :root {
-  --background: #fef8f4;
-  --foreground: #1c0f08;
+  --background: #f6f8fb;
+  --foreground: #0b1730;
   --surface: #ffffff;
-  --border: #fde4cc;
-  --muted: #9a6e58;
-  --accent: #e8611a;
+  --border: #e1e7f0;
+  --muted: #5b6b82;
+  --accent: #1e3a8a;
 }
 
 body {
