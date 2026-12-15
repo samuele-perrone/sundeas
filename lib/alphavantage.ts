@@ -11,7 +11,7 @@ async function throttle() {
   lastCallAt = Date.now();
 }
 
-async function avFetch<T>(params: Record<string, string>): Promise<T> {
+async function avFetch<T>(params: Record<string, string>, retry = true): Promise<T> {
   await throttle();
   const url = new URL(BASE);
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
@@ -21,7 +21,14 @@ async function avFetch<T>(params: Record<string, string>): Promise<T> {
   if (!res.ok) {
     throw new Error(`Alpha Vantage ${res.status}: ${await res.text()}`);
   }
-  return res.json();
+  const data = await res.json();
+  // Still too fast (e.g. the bundler gave another module its own throttle): wait and retry once.
+  if (retry && typeof data?.Information === "string" && /per second|spreading out/i.test(data.Information)) {
+    await new Promise((r) => setTimeout(r, 2000));
+    lastCallAt = Date.now();
+    return avFetch<T>(params, false);
+  }
+  return data;
 }
 
 interface AvFeedItem {
