@@ -1,4 +1,5 @@
 import { displayTicker } from "@/lib/t212";
+import { marketHoursLine } from "@/lib/market-hours";
 import type { HoldingSummary, PortfolioInsight, HoldingSignal } from "@/lib/insights";
 
 export function dailyDigestEmail({
@@ -42,14 +43,17 @@ export function dailyDigestEmail({
       const signalBadge = sig && sigStyle
         ? `<span style="display:inline-block;margin-left:6px;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700;background:${sigStyle.bg};color:${sigStyle.color};">${sig.verdict}</span>`
         : "";
-      const rationaleRow = sig
+      const marketLine = h.marketHours
+        ? `<div style="margin-top:2px;font-size:11px;color:#5b6b82;font-style:normal;">${h.marketHours}</div>`
+        : "";
+      const rationaleRow = sig || marketLine
         ? `<tr style="border-bottom:1px solid #e1e7f0;">
-            <td colspan="3" style="padding:0 0 8px;font-size:11px;color:#5b6b82;font-style:italic;">${sig.rationale}</td>
+            <td colspan="3" style="padding:0 0 8px;font-size:11px;color:#5b6b82;">${sig ? `<em>${sig.rationale}</em>` : ""}${marketLine}</td>
            </tr>`
         : "";
       return `
-      <tr style="border-bottom:${sig ? "none" : "1px solid #e1e7f0"};">
-        <td style="padding:10px 0 ${sig ? "2px" : "10px"};font-size:13px;color:#0b1730;font-weight:600;">${h.name}${signalBadge}</td>
+      <tr style="border-bottom:${sig || marketLine ? "none" : "1px solid #e1e7f0"};">
+        <td style="padding:10px 0 ${sig || marketLine ? "2px" : "10px"};font-size:13px;color:#0b1730;font-weight:600;">${h.name}${signalBadge}</td>
         <td style="padding:10px 0 ${sig ? "2px" : "10px"};font-size:13px;color:#5b6b82;text-align:right;">${isTracked ? `${h.allocationPct!.toFixed(1)}%` : "watching"}</td>
         <td style="padding:10px 0 ${sig ? "2px" : "10px"};font-size:13px;color:${pnlColour};text-align:right;">${isTracked ? `${h.pnlPct! >= 0 ? "+" : ""}${h.pnlPct!.toFixed(1)}%` : "—"}</td>
       </tr>${rationaleRow}`;
@@ -93,6 +97,7 @@ export function dailyDigestEmail({
             </tr>
             ${holdingRows}
           </table>
+          <p style="margin:10px 0 0;font-size:11px;color:#5b6b82;">Market open/close times are UK time, as of when this email was sent.</p>
         </td></tr>
 
         <!-- Spacer -->
@@ -102,11 +107,12 @@ export function dailyDigestEmail({
         ${insight.suggestions?.length ? `
         <tr><td style="background:#fff;border:1px solid #e1e7f0;border-radius:16px;padding:24px 28px;">
           <p style="margin:0 0 4px;font-size:11px;font-weight:700;color:#1e3a8a;text-transform:uppercase;letter-spacing:.08em;">Potential buys to research</p>
-          <p style="margin:0 0 16px;font-size:12px;color:#5b6b82;">As of this briefing · also on your dashboard</p>
+          <p style="margin:0 0 16px;font-size:12px;color:#5b6b82;">As of this briefing · also on your dashboard · market times in UK time, as of sending</p>
           ${insight.suggestions.map((s, i) => `
           <div style="margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid #e1e7f0;">
             <p style="margin:0 0 4px;font-size:14px;font-weight:700;color:#0b1730;">${i + 1}. ${s.exampleTicker ? `<span style="display:inline-block;margin-right:6px;padding:1px 7px;border-radius:6px;background:#eef2fa;color:#1e3a8a;font-size:12px;font-weight:700;">${s.exampleTicker}</span>` : ""}${s.exampleName ?? s.title}</p>
             ${s.exampleName ? `<p style="margin:0 0 4px;font-size:12px;color:#5b6b82;">${s.title}</p>` : ""}
+            ${s.exampleTicker && marketHoursLine(s.exampleTicker) ? `<p style="margin:0 0 6px;font-size:11px;color:#5b6b82;">${marketHoursLine(s.exampleTicker)}</p>` : ""}
             <p style="margin:0;font-size:13px;line-height:1.6;color:#5b6b82;">${s.reason}</p>
             ${s.outlook ? `
             <p style="margin:8px 0 0;font-size:12px;line-height:1.6;color:#0b1730;"><strong>Why it could rise:</strong> ${s.outlook.upside}</p>

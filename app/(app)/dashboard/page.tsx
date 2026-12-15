@@ -6,6 +6,7 @@ import SignalBadge from "@/app/components/SignalBadge";
 import SuggestionDisclaimer from "@/app/components/SuggestionDisclaimer";
 import { displayTicker } from "@/lib/t212";
 import IdeaOutlookPanel from "@/app/components/IdeaOutlook";
+import MarketHours from "@/app/components/MarketHours";
 import type { IdeaOutlook } from "@/lib/insights";
 
 export const metadata = { title: "Dashboard" };
@@ -200,6 +201,7 @@ export default async function PortfolioPage() {
                           watching
                         </span>
                       )}
+                      <MarketHours ticker={h.ticker} className="mt-1 flex" />
                     </td>
                     <td className="hidden px-5 py-3.5 text-right text-[var(--foreground)] lg:table-cell">
                       {isTracked ? h.quantity.toLocaleString("en-GB", { maximumFractionDigits: 4 }) : "—"}
@@ -249,7 +251,7 @@ export default async function PortfolioPage() {
       )}
 
       <p className="mt-6 text-xs text-[var(--muted)]">
-        Prices are updated when you sync and may be delayed. Do not rely on them for trading decisions.
+        Prices are updated when you sync and may be delayed. Do not rely on them for trading decisions. Market open/close times are UK time and exclude pre- and after-hours trading.
       </p>
 
       {/* Potential buys to research: the same list the morning email shows (both read this briefing) */}
@@ -286,6 +288,7 @@ export default async function PortfolioPage() {
                       <p className="text-sm font-semibold text-[var(--foreground)]">{s.exampleName ?? s.title}</p>
                     </div>
                     {s.exampleName && <p className="mb-1 text-xs text-[var(--muted)]">{s.title}</p>}
+                    {s.exampleTicker && <MarketHours ticker={s.exampleTicker} className="mb-2 flex" />}
                     <p className="text-sm leading-relaxed text-[var(--muted)]">{s.reason}</p>
                     {s.outlook && <IdeaOutlookPanel outlook={s.outlook} />}
                   </div>

@@ -17,6 +17,7 @@ export interface HoldingSummary {
   allocationPct?: number;
   pnlPct?: number;
   targetWeight?: number | null;
+  marketHours?: string | null; // "London Stock Exchange · Open now · closes 16:30" at send time (emails)
 }
 
 export interface HoldingSignal {

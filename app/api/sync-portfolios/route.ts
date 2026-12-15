@@ -3,6 +3,7 @@ import { getPortfolio, getCash, tickerDisplay, displayTicker } from "@/lib/t212"
 import { getMarketData, type NewsArticle, type PriceTrend } from "@/lib/market-data";
 import { addIdeaOutlooks, generateDailyInsight, saveInsight, type HoldingSummary } from "@/lib/insights";
 import { createIdeaContextLoader } from "@/lib/idea-context";
+import { marketHoursLine } from "@/lib/market-hours";
 import { dailyDigestEmail } from "@/lib/emails/daily-digest";
 import { Resend } from "resend";
 import { NextRequest, NextResponse } from "next/server";
@@ -150,6 +151,7 @@ export async function GET(request: NextRequest) {
           return {
             ticker: bareTicker,
             name: displayTicker(h.name ?? bareTicker),
+            marketHours: marketHoursLine(h.ticker),
             quantity: h.quantity,
             avgBuyPrice: h.avg_buy_price,
             currentPrice: h.current_price,
