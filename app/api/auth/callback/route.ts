@@ -4,9 +4,9 @@ import { createClient } from '@/lib/supabase/server'
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url)
   const code = searchParams.get('code')
-  const requested = searchParams.get('next') ?? '/portfolio'
+  const requested = searchParams.get('next') ?? '/dashboard'
   // Only same-site paths: "@evil.com" or "//evil.com" would otherwise redirect off-site after sign-in.
-  const next = requested.startsWith('/') && !requested.startsWith('//') ? requested : '/portfolio'
+  const next = requested.startsWith('/') && !requested.startsWith('//') ? requested : '/dashboard'
 
   if (code) {
     const supabase = await createClient()

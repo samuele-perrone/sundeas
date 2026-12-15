@@ -74,7 +74,7 @@ test.describe("public pages", () => {
 test.describe("signed-in pages", () => {
   test.skip(!fs.existsSync(AUTH_FILE), `needs a saved session in ${AUTH_FILE} (see e2e/README.md)`);
 
-  for (const path of ["/portfolio", "/settings"]) {
+  for (const path of ["/dashboard", "/settings"]) {
     for (const scheme of ["light", "dark"] as const) {
       test(`${path} fits the screen (${scheme})`, async ({ page }) => {
         await page.emulateMedia({ colorScheme: scheme });
@@ -86,15 +86,15 @@ test.describe("signed-in pages", () => {
   }
 
   test("app header keeps the nav usable on every size", async ({ page }) => {
-    await page.goto("/portfolio");
+    await page.goto("/dashboard");
     const nav = page.getByRole("navigation", { name: "Main" });
-    await expect(nav.getByRole("link", { name: "Portfolio" })).toBeInViewport();
+    await expect(nav.getByRole("link", { name: "Dashboard" })).toBeInViewport();
     await expect(nav.getByRole("link", { name: "Settings" })).toBeInViewport();
     await expect(page.getByRole("button", { name: /sign out/i })).toBeInViewport();
   });
 
-  test("/dashboard forwards to the portfolio", async ({ page }) => {
-    await page.goto("/dashboard");
-    await expect(page).toHaveURL(/\/portfolio$/);
+  test("/portfolio forwards to the dashboard", async ({ page }) => {
+    await page.goto("/portfolio");
+    await expect(page).toHaveURL(/\/dashboard$/);
   });
 });

@@ -98,6 +98,27 @@ export function dailyDigestEmail({
         <!-- Spacer -->
         <tr><td style="height:16px;"></td></tr>
 
+        <!-- Potential buys to research: same list as the dashboard (both read this briefing) -->
+        ${insight.suggestions?.length ? `
+        <tr><td style="background:#fff;border:1px solid #e1e7f0;border-radius:16px;padding:24px 28px;">
+          <p style="margin:0 0 4px;font-size:11px;font-weight:700;color:#1e3a8a;text-transform:uppercase;letter-spacing:.08em;">Potential buys to research</p>
+          <p style="margin:0 0 16px;font-size:12px;color:#5b6b82;">As of this briefing · also on your dashboard</p>
+          ${insight.suggestions.map((s, i) => `
+          <div style="margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid #e1e7f0;">
+            <p style="margin:0 0 4px;font-size:14px;font-weight:700;color:#0b1730;">${i + 1}. ${s.exampleTicker ? `<span style="display:inline-block;margin-right:6px;padding:1px 7px;border-radius:6px;background:#eef2fa;color:#1e3a8a;font-size:12px;font-weight:700;">${s.exampleTicker}</span>` : ""}${s.exampleName ?? s.title}</p>
+            ${s.exampleName ? `<p style="margin:0 0 4px;font-size:12px;color:#5b6b82;">${s.title}</p>` : ""}
+            <p style="margin:0;font-size:13px;line-height:1.6;color:#5b6b82;">${s.reason}</p>
+            ${s.outlook ? `
+            <p style="margin:8px 0 0;font-size:12px;line-height:1.6;color:#0b1730;"><strong>Why it could rise:</strong> ${s.outlook.upside}</p>
+            <p style="margin:4px 0 0;font-size:12px;line-height:1.6;color:#0b1730;"><strong>What could hold it back:</strong> ${s.outlook.risks}</p>
+            <p style="margin:4px 0 0;font-size:11px;color:#5b6b82;">News tone: ${s.outlook.tone}${s.outlook.trend7d != null ? ` · 7 days ${s.outlook.trend7d >= 0 ? "+" : "−"}${Math.abs(s.outlook.trend7d).toFixed(1)}%` : ""}${s.outlook.trend30d != null ? ` · 30 days ${s.outlook.trend30d >= 0 ? "+" : "−"}${Math.abs(s.outlook.trend30d).toFixed(1)}%` : ""}</p>` : ""}
+          </div>`).join("")}
+          <p style="margin:0;font-size:11px;color:#5b6b82;">Ideas to research, not personal recommendations. Check the factsheet, costs and whether it suits you before investing. This is not financial advice. Past performance is not a guarantee of future results.</p>
+        </td></tr>
+
+        <!-- Spacer -->
+        <tr><td style="height:12px;"></td></tr>` : ""}
+
         <!-- Market context -->
         <tr><td style="background:#fff;border:1px solid #e1e7f0;border-radius:16px;padding:24px 28px;">
           <p style="margin:0 0 6px;font-size:11px;font-weight:700;color:#1e3a8a;text-transform:uppercase;letter-spacing:.08em;">Market context</p>
@@ -118,31 +139,11 @@ export function dailyDigestEmail({
           </p>
         </td></tr>
 
-        <!-- Spacer -->
-        <tr><td style="height:12px;"></td></tr>
-
-        <!-- Investment suggestions -->
-        ${insight.suggestions?.length ? `
-        <tr><td style="background:#fff;border:1px solid #e1e7f0;border-radius:16px;padding:24px 28px;">
-          <p style="margin:0 0 16px;font-size:11px;font-weight:700;color:#1e3a8a;text-transform:uppercase;letter-spacing:.08em;">Ideas to research</p>
-          ${insight.suggestions.map((s) => `
-          <div style="margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid #e1e7f0;">
-            <p style="margin:0 0 4px;font-size:13px;font-weight:600;color:#0b1730;">${s.title}${s.exampleTicker ? ` <span style="display:inline-block;margin-left:6px;padding:1px 7px;border-radius:6px;background:#eef2fa;color:#1e3a8a;font-size:11px;font-weight:700;">${s.exampleTicker}</span>` : ""}</p>
-            ${s.exampleName ? `<p style="margin:0 0 4px;font-size:12px;color:#5b6b82;">Example: ${s.exampleName}</p>` : ""}
-            <p style="margin:0;font-size:13px;line-height:1.6;color:#5b6b82;">${s.reason}</p>
-            ${s.outlook ? `
-            <p style="margin:8px 0 0;font-size:12px;line-height:1.6;color:#0b1730;"><strong>Why it could rise:</strong> ${s.outlook.upside}</p>
-            <p style="margin:4px 0 0;font-size:12px;line-height:1.6;color:#0b1730;"><strong>What could hold it back:</strong> ${s.outlook.risks}</p>
-            <p style="margin:4px 0 0;font-size:11px;color:#5b6b82;">News tone: ${s.outlook.tone}${s.outlook.trend7d != null ? ` · 7 days ${s.outlook.trend7d >= 0 ? "+" : "−"}${Math.abs(s.outlook.trend7d).toFixed(1)}%` : ""}${s.outlook.trend30d != null ? ` · 30 days ${s.outlook.trend30d >= 0 ? "+" : "−"}${Math.abs(s.outlook.trend30d).toFixed(1)}%` : ""}</p>` : ""}
-          </div>`).join("")}
-          <p style="margin:0;font-size:11px;color:#5b6b82;">Ideas to research, not buy recommendations. Check the factsheet, costs and whether it suits you before investing. This is not financial advice. Past performance is not a guarantee of future results.</p>
-        </td></tr>` : ""}
-
         <!-- CTA -->
         <tr><td style="padding-top:24px;text-align:center;">
-          <a href="${appUrl}/portfolio"
+          <a href="${appUrl}/dashboard"
             style="display:inline-block;background:#1e3a8a;color:#fff;font-size:14px;font-weight:600;text-decoration:none;padding:13px 32px;border-radius:999px;">
-            View full portfolio →
+            Open your dashboard →
           </a>
         </td></tr>
 

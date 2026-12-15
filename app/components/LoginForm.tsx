@@ -9,7 +9,7 @@ async function browserClient() {
 }
 
 /** `next`: where to land after signing in (read on the server and passed in, so nothing renders differently in the browser). */
-export default function LoginForm({ next = "/portfolio" }: { next?: string }) {
+export default function LoginForm({ next = "/dashboard" }: { next?: string }) {
 
   const [email, setEmail] = useState("");
   const [magicState, setMagicState] = useState<"idle" | "loading" | "sent">("idle");

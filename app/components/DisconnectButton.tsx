@@ -15,7 +15,7 @@ export default function DisconnectButton({ portfolioId }: { portfolioId: string 
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ portfolioId }),
     });
-    router.push("/portfolio");
+    router.push("/dashboard");
     router.refresh();
   }
 

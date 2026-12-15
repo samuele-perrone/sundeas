@@ -29,7 +29,7 @@ export default function ConnectT212Form() {
       return;
     }
 
-    router.push("/portfolio");
+    router.push("/dashboard");
     router.refresh();
   }
 

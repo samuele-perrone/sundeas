@@ -8,7 +8,7 @@ export const metadata = { title: "Sign in", robots: { index: false, follow: fals
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const { next } = await searchParams;
   // Only same-site paths, so the link can't bounce people to another site after sign-in.
-  const safeNext = next && next.startsWith("/") && !next.startsWith("//") ? next : "/portfolio";
+  const safeNext = next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
   return (
     <div className="relative flex min-h-screen flex-col items-center justify-center bg-[var(--background)] px-6">
       <ThemeToggle className="absolute right-6 top-6" />

@@ -10,7 +10,7 @@ import ThemeToggle from "@/app/components/ThemeToggle";
 export const metadata = { robots: { index: false, follow: false } };
 
 const NAV = [
-  { href: "/portfolio", label: "Portfolio" },
+  { href: "/dashboard", label: "Dashboard" },
   { href: "/settings", label: "Settings" },
 ];
 
@@ -24,7 +24,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="flex min-h-screen flex-col bg-[var(--background)]">
       <header className="sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur-sm">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:flex-nowrap sm:px-6 sm:py-4">
-          <Link href="/portfolio" className="shrink-0" aria-label="Sundeas — portfolio">
+          <Link href="/dashboard" className="shrink-0" aria-label="Sundeas — dashboard">
             <Logo />
           </Link>
 
