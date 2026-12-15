@@ -22,60 +22,48 @@ export interface TickerMarketData {
 }
 
 /**
- * T212 tickers are bare (e.g. "VWRP" after stripping "_EQ" via tickerDisplay()),
- * but Finnhub/Alpha Vantage expect exchange-suffixed symbols for non-US names.
- * Try the bare ticker first, then the LSE suffix — good enough for a 2-holding MVP,
- * not a general ISIN-based lookup.
+ * Work out where a ticker is listed from the forms it can arrive in:
+ *   "VWRPl"  — T212 London instrument ("VWRPl_EQ") after tickerDisplay()
+ *   "VWRP.L" / "VWRP.LON" — manually entered London ticker
+ *   "ANT"    — T212 US instrument ("ANT_US_EQ") or a bare manual ticker (exchange unknown)
  */
-function symbolCandidates(ticker: string): string[] {
-  return [ticker, `${ticker}.L`];
+function resolveListing(ticker: string): { base: string; london: boolean | null } {
+  const suffixed = ticker.match(/^(.+?)\.L(ON)?$/i);
+  if (suffixed) return { base: suffixed[1].toUpperCase(), london: true };
+  const t212London = ticker.match(/^([A-Z0-9]+)l$/);
+  if (t212London) return { base: t212London[1], london: true };
+  return { base: ticker.toUpperCase(), london: null };
 }
 
 /**
- * Finnhub first (better LSE coverage, usable on a live site's free tier),
- * Alpha Vantage as fallback when Finnhub comes back empty for a given symbol.
+ * Free-tier reality (spike-tested 2026-12-15):
+ *   - Finnhub company-news: US tickers only (any ".L" symbol → 403). /stock/candle is premium → 403 always.
+ *   - Alpha Vantage TIME_SERIES_DAILY: works for US ("ANT") and London ("VWRP.LON"); 1 req/s, 25/day.
+ *   - Alpha Vantage NEWS_SENTIMENT: premium.
+ * So: news from Finnhub (non-London listings only), price trend from Alpha Vantage.
  */
 export async function getMarketData(ticker: string): Promise<TickerMarketData> {
-  const candidates = symbolCandidates(ticker);
+  const { base, london } = resolveListing(ticker);
   const to = new Date();
   const from = new Date(to.getTime() - 7 * 24 * 60 * 60 * 1000);
   const fmt = (d: Date) => d.toISOString().slice(0, 10);
 
-  let news: NewsArticle[] = [];
   let symbolUsed: string | null = null;
 
-  for (const symbol of candidates) {
-    news = await finnhub.fetchCompanyNews(symbol, fmt(from), fmt(to));
-    if (news.length > 0) {
-      symbolUsed = symbol;
-      break;
-    }
-  }
-  if (news.length === 0) {
-    for (const symbol of candidates) {
-      news = await alphavantage.fetchCompanyNews(symbol);
-      if (news.length > 0) {
-        symbolUsed = symbol;
-        break;
-      }
-    }
-  }
+  const news: NewsArticle[] =
+    london === true ? [] : await finnhub.fetchCompanyNews(base, fmt(from), fmt(to));
+  if (news.length > 0) symbolUsed = base;
+
+  // Unknown exchange: if Finnhub found US company news, it's a US listing; otherwise try US then London.
+  const trendCandidates =
+    london === true ? [`${base}.LON`] : news.length > 0 ? [base] : [base, `${base}.LON`];
 
   let trend: PriceTrend | null = null;
-  for (const symbol of candidates) {
-    trend = await finnhub.fetchPriceTrend(symbol);
+  for (const symbol of trendCandidates) {
+    trend = await alphavantage.fetchPriceTrend(symbol);
     if (trend) {
       symbolUsed = symbolUsed ?? symbol;
       break;
-    }
-  }
-  if (!trend) {
-    for (const symbol of candidates) {
-      trend = await alphavantage.fetchPriceTrend(symbol);
-      if (trend) {
-        symbolUsed = symbolUsed ?? symbol;
-        break;
-      }
     }
   }
 

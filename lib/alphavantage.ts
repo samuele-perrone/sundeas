@@ -2,7 +2,17 @@ import type { NewsArticle, PriceTrend } from "./market-data";
 
 const BASE = "https://www.alphavantage.co/query";
 
+// Free tier: max 1 request/second (and 25/day). Calls made faster than that come back
+// as HTTP 200 with an "Information" message instead of data, so space them out.
+let lastCallAt = 0;
+async function throttle() {
+  const wait = lastCallAt + 1100 - Date.now();
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+  lastCallAt = Date.now();
+}
+
 async function avFetch<T>(params: Record<string, string>): Promise<T> {
+  await throttle();
   const url = new URL(BASE);
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
   url.searchParams.set("apikey", process.env.ALPHA_VANTAGE_API_KEY!);
@@ -52,12 +62,23 @@ export async function fetchCompanyNews(symbol: string): Promise<NewsArticle[]> {
 
 export async function fetchPriceTrend(symbol: string): Promise<PriceTrend | null> {
   try {
-    const data = await avFetch<{ "Time Series (Daily)"?: Record<string, Record<string, string>> }>({
+    const data = await avFetch<{
+      "Time Series (Daily)"?: Record<string, Record<string, string>>;
+      Information?: string;
+      Note?: string;
+    }>({
       function: "TIME_SERIES_DAILY",
-      symbol,
+      // Alpha Vantage uses ".LON" for London listings (e.g. "VWRP.LON"), not Yahoo-style ".L"
+      symbol: symbol.replace(/\.L$/, ".LON"),
     });
     const series = data["Time Series (Daily)"];
-    if (!series) return null;
+    if (!series) {
+      // Unknown symbols return "Error Message" (expected when probing candidates);
+      // quota/rate-limit problems return "Information"/"Note" — worth surfacing.
+      const notice = data.Information ?? data.Note;
+      if (notice) console.warn(`Alpha Vantage trend unavailable for ${symbol}: ${notice.slice(0, 120)}`);
+      return null;
+    }
 
     const dates = Object.keys(series).sort().reverse(); // newest first
     if (!dates.length) return null;

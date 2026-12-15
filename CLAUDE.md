@@ -14,7 +14,7 @@ No test suite. Migrations applied manually via Supabase dashboard SQL editor.
 
 **Stack:** Next.js 16 App Router · Supabase (Postgres + Auth + RLS) · Tailwind CSS v4 · Anthropic Claude API · Resend · Vercel
 
-This project replaces `~/Sites/sundeas` and reuses the same Supabase project (`bkwyrubkcnglwxdadrbb`) and Vercel deployment (sundeas.com).
+Supabase project: **Sundeas** (`xlqnxdrhjyxouveqliln`, eu-west-1, free tier — auto-pauses when idle). Vercel project: `sundeas` (sundeas.com). The public schema also still contains the previous Open Banking app's tables (accounts, connections, goals, balance_snapshots, …) with real data — don't drop them without asking.
 
 ### What this app does
 
@@ -27,7 +27,6 @@ Sundeas AI is an investment education and portfolio tracking platform. It:
 
 ### Supabase clients
 
-- `lib/supabase/server.ts` — cookie-based client for Server Components and Route Handlers
 - `lib/supabase/server.ts` — cookie-based client for Server Components and Route Handlers
 - `lib/supabase/client.ts` — browser client for Client Components
 - `lib/supabase/admin.ts` — service-role client, only in cron routes (`/api/sync-portfolios`)
@@ -60,7 +59,8 @@ RESEND_FROM
 CRON_SECRET
 NEXT_PUBLIC_APP_URL
 NEXT_PUBLIC_GA_MEASUREMENT_ID
-ALPHA_VANTAGE_API_KEY
+ALPHA_VANTAGE_API_KEY   # fallback news/price source (London tickers use .LON)
+FINNHUB_API_KEY         # primary news/price source
 ```
 
 ### Database schema (key tables)
