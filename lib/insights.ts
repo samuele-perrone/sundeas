@@ -1,10 +1,79 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import { z } from "zod";
 import { ETF_CATALOG, baseTicker, catalogForPrompt } from "@/lib/etf-catalog";
+import { dropSentencesWith, unsourcedIn } from "@/lib/figure-check";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { NewsArticle, PriceTrend } from "@/lib/market-data";
 import type { IdeaContext } from "@/lib/idea-context";
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+
+// Claude Opus 5.5: thinking is always on (adaptive); effort controls depth, latency and cost.
+// Its default effort is "medium" — set explicitly so a default change can't shift behaviour.
+const MODEL = "claude-opus-5-5";
+const EFFORT = "medium" as const;
+
+// Structured outputs: the API guarantees replies match these shapes (no regex-scraping JSON).
+const InsightSchema = z.object({
+  marketContext: z.string(),
+  assessment: z.string(),
+  recommendation: z.string(),
+  riskNote: z.string(),
+  suggestions: z.array(z.object({ title: z.string(), reason: z.string(), exampleTicker: z.string().nullable() })),
+});
+const SignalsSchema = z.object({
+  signals: z.array(z.object({ ticker: z.string(), verdict: z.enum(["BUY", "SELL", "HOLD"]), rationale: z.string() })),
+});
+const OutlooksSchema = z.object({
+  outlooks: z.array(
+    z.object({ ticker: z.string(), tone: z.enum(["positive", "mixed", "negative"]), upside: z.string(), risks: z.string() })
+  ),
+});
+
+/** One structured request. Throws on a refusal, a cut-off reply or an unparsable one. */
+async function ask<S extends z.ZodType>(schema: S, prompt: string, maxTokens: number, label: string): Promise<z.infer<S>> {
+  const res = await anthropic.messages.parse({
+    model: MODEL,
+    max_tokens: maxTokens, // covers thinking + reply
+    output_config: { effort: EFFORT, format: zodOutputFormat(schema) },
+    messages: [{ role: "user", content: prompt }],
+  });
+  if (res.stop_reason === "refusal") {
+    throw new Error(`${label}: Claude declined (${res.stop_details?.category ?? "no category"})`);
+  }
+  if (res.stop_reason === "max_tokens") throw new Error(`${label}: reply cut off at max_tokens=${maxTokens}`);
+  if (!res.parsed_output) throw new Error(`${label}: no parsable output`);
+  return res.parsed_output as z.infer<S>;
+}
+
+/**
+ * ask() plus the figure check: any percentage/amount/decimal in the reply must appear in the
+ * prompt's data. One retry naming the offenders; whatever is still unsourced is returned so the
+ * caller can drop those sentences.
+ */
+async function askChecked<S extends z.ZodType>(
+  schema: S,
+  prompt: string,
+  maxTokens: number,
+  label: string,
+  texts: (v: z.infer<S>) => string[]
+): Promise<{ value: z.infer<S>; unsourced: string[] }> {
+  let value = await ask(schema, prompt, maxTokens, label);
+  let unsourced = unsourcedIn(texts(value), prompt);
+  if (unsourced.length > 0) {
+    console.warn(`${label}: figures not in the data (${unsourced.join(", ")}); retrying once`);
+    value = await ask(
+      schema,
+      `${prompt}\n\nA previous draft used these figures, which are NOT in the data above: ${unsourced.join(", ")}. Write it again without them; describe direction or size in words instead.`,
+      maxTokens,
+      label
+    );
+    unsourced = unsourcedIn(texts(value), prompt);
+    if (unsourced.length > 0) console.warn(`${label}: still unsourced after retry (${unsourced.join(", ")}); dropping those sentences`);
+  }
+  return { value, unsourced };
+}
 
 export interface HoldingSummary {
   ticker: string;
@@ -142,7 +211,7 @@ ${etfNewsNote}
 TODAY'S FOCUS: ${focus.label}
 ${focus.instruction}
 
-Respond with a JSON object with exactly these five fields:
+Fill in these fields:
 - "marketContext": 2-3 sentences — follow the focus instructions above, grounded in the real news/trend data given.
 - "assessment": 2-3 sentences — follow the focus instructions above.
 - "recommendation": 1-2 sentences — follow the focus instructions above.
@@ -157,7 +226,7 @@ Accuracy rules (these override the focus instructions):
 
 Important: frame everything as educational information, not personal financial advice. Do not say "you should" — use "it may be worth considering", "historically", "educational context" or similar language. Be specific and concrete — avoid generic statements that would apply to any portfolio. Make the content genuinely different from a generic daily briefing.`;
 
-  const signalsPrompt = `For each holding below, give a BUY/SELL/HOLD signal based on the REAL recent news and price trend data provided — not general knowledge of the asset. Reply with ONLY a valid JSON array — no other text.
+  const signalsPrompt = `For each holding below, give an educational BUY/SELL/HOLD signal based on the REAL recent news and price trend data provided — not general knowledge of the asset.
 
 Holdings:
 ${holdingsList}
@@ -167,46 +236,39 @@ ${marketDataBlock}
 
 ${etfNewsNote}
 
-Each item: {"ticker":"<exact ticker>","verdict":"BUY"|"SELL"|"HOLD","rationale":"<max 8 words, no quotes, reference the news or trend>"}
+One entry per holding in "signals": "ticker" exactly as written above, "verdict", and "rationale" (at most 8 words, referencing the specific news or trend). Use no figures except those in the data above.`;
 
-Example: [{"ticker":"VWRP","verdict":"HOLD","rationale":"flat trend, no material news this week"},{"ticker":"ANT","verdict":"BUY","rationale":"up 6% on strong earnings this week"}]`;
-
-  const [insightMsg, signalsMsg] = await Promise.all([
-    anthropic.messages.create({
-      model: "claude-haiku-4-5-20251001",
-      max_tokens: 2000,
-      messages: [{ role: "user", content: insightPrompt }],
-    }),
-    anthropic.messages.create({
-      model: "claude-haiku-4-5-20251001",
-      max_tokens: 1800,
-      messages: [{ role: "user", content: signalsPrompt }],
+  const [insightResult, signalsResult] = await Promise.all([
+    askChecked(InsightSchema, insightPrompt, 16000, "Insight", (v) => [
+      v.marketContext, v.assessment, v.recommendation, v.riskNote, ...v.suggestions.flatMap((x) => [x.title, x.reason]),
+    ]),
+    // Signals are secondary: a failure here shouldn't lose the whole briefing.
+    askChecked(SignalsSchema, signalsPrompt, 8000, "Signals", (v) => v.signals.map((x) => x.rationale)).catch((err) => {
+      console.error(err);
+      return { value: { signals: [] }, unsourced: [] as string[] };
     }),
   ]);
 
-  const insightText = insightMsg.content[0].type === "text" ? insightMsg.content[0].text : "";
-  const signalsText = signalsMsg.content[0].type === "text" ? signalsMsg.content[0].text : "";
+  const { value: insight, unsourced } = insightResult;
+  const clean = (t: string) => dropSentencesWith(t, unsourced);
 
-  const jsonMatch = insightText.match(/\{[\s\S]*\}/);
-  if (!jsonMatch) throw new Error("Claude did not return valid JSON for insight");
-
-  const parsed = JSON.parse(jsonMatch[0]) as PortfolioInsight;
-
-  // Keep an example ticker only if it's in the catalog and not already held.
-  parsed.suggestions = (parsed.suggestions ?? []).map((s) => {
-    const t = s.exampleTicker?.toUpperCase().trim();
-    const entry = t && !held.has(t) ? ETF_CATALOG[t] : undefined;
-    return { ...s, exampleTicker: entry ? t : null, exampleName: entry?.name };
-  });
-
-  try {
-    const arrMatch = signalsText.match(/\[[\s\S]*\]/);
-    parsed.holdingSignals = arrMatch ? JSON.parse(arrMatch[0]) : [];
-  } catch {
-    parsed.holdingSignals = [];
-  }
-
-  return parsed;
+  return {
+    marketContext: clean(insight.marketContext),
+    assessment: clean(insight.assessment),
+    recommendation: clean(insight.recommendation),
+    riskNote: clean(insight.riskNote),
+    // Keep an example ticker only if it's in the catalog and not already held.
+    suggestions: insight.suggestions.map((x) => {
+      const t = x.exampleTicker?.toUpperCase().trim();
+      const entry = t && !held.has(t) ? ETF_CATALOG[t] : undefined;
+      return { title: x.title, reason: clean(x.reason), exampleTicker: entry ? t : null, exampleName: entry?.name };
+    }),
+    // A rationale is one short phrase, so drop a signal's rationale rather than part of it.
+    holdingSignals: signalsResult.value.signals.map((x) => ({
+      ...x,
+      rationale: signalsResult.unsourced.some((f) => x.rationale.includes(f)) ? "" : x.rationale,
+    })),
+  };
 }
 
 export async function saveInsight(portfolioId: string, insight: PortfolioInsight) {
@@ -245,11 +307,11 @@ export async function addIdeaOutlooks(
     })
     .join("\n\n");
 
-  const prompt = `You are an investment education assistant. For each fund below, write a short, balanced outlook using ONLY the price trend and news given. Reply with ONLY a valid JSON array, no other text.
+  const prompt = `You are an investment education assistant. For each fund below, write a short, balanced outlook using ONLY the price trend and news given.
 
 ${block}
 
-Each item: {"ticker":"<exact ticker>","tone":"positive"|"mixed"|"negative","upside":"<1-2 sentences: what in this news or trend could support the fund rising>","risks":"<1 sentence: what could hold it back>"}
+One entry per fund in "outlooks": "ticker" exactly as written above, "tone", "upside" (1-2 sentences: what in this news or trend could support the fund rising) and "risks" (1 sentence: what could hold it back).
 
 Rules:
 - "tone" describes the recent news and trend, not a prediction.
@@ -259,16 +321,14 @@ Rules:
 - If there is no news, say so in "upside" and base it on the trend alone.
 - Plain English, educational, never "you should".`;
 
-  let parsed: { ticker: string; tone: IdeaOutlook["tone"]; upside: string; risks: string }[] = [];
+  let parsed: z.infer<typeof OutlooksSchema>["outlooks"] = [];
+  let unsourced: string[] = [];
   try {
-    const msg = await anthropic.messages.create({
-      model: "claude-haiku-4-5-20251001",
-      max_tokens: 1500,
-      messages: [{ role: "user", content: prompt }],
-    });
-    const text = msg.content[0].type === "text" ? msg.content[0].text : "";
-    const arr = text.match(/\[[\s\S]*\]/);
-    parsed = arr ? JSON.parse(arr[0]) : [];
+    const result = await askChecked(OutlooksSchema, prompt, 8000, "Idea outlooks", (v) =>
+      v.outlooks.flatMap((o) => [o.upside, o.risks])
+    );
+    parsed = result.value.outlooks;
+    unsourced = result.unsourced;
   } catch (err) {
     console.error("Idea outlooks failed:", err);
   }
@@ -281,9 +341,9 @@ Rules:
     return {
       ...s,
       outlook: {
-        tone: (["positive", "mixed", "negative"] as const).includes(o.tone) ? o.tone : "mixed",
-        upside: o.upside,
-        risks: o.risks,
+        tone: o.tone,
+        upside: dropSentencesWith(o.upside, unsourced),
+        risks: dropSentencesWith(o.risks, unsourced),
         trend7d: ctx.trend?.changePct7d ?? null,
         trend30d: ctx.trend?.changePct30d ?? null,
         news: ctx.news.slice(0, 2).map((n) => ({

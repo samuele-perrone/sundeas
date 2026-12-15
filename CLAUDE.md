@@ -50,6 +50,10 @@ Market hours: `lib/market-hours.ts` (LSE + US regular sessions, shown in UK time
 
 Home screen is `/dashboard` (holdings, "Potential buys to research", briefing, news); `/portfolio` only redirects there. The digest email shows the same "Potential buys to research" list, right after the holdings — both read the latest saved insight, so they always match.
 
+### AI calls (`lib/insights.ts`)
+
+Model `claude-opus-5-5` at effort `medium` (constants `MODEL` / `EFFORT`), three calls per portfolio per sync: briefing, per-holding signals, idea outlooks. All use structured outputs (`messages.parse` + Zod schemas), so never regex-parse JSON. Every reply goes through `askChecked()`: stat-like figures (%, £/$, decimals) must appear in the prompt's data (`lib/figure-check.ts`); offenders trigger one retry, then the sentences containing them are dropped. Refusals and `max_tokens` cut-offs throw (signals/outlooks failures don't block the briefing). SDK is 0.90.x — server-side refusal `fallbacks` need the 1.x SDK.
+
 ### Market data (`lib/market-data.ts`)
 
 Free tiers only: Finnhub = US company news; Alpha Vantage = daily prices (London as `.LON`, 1 req/s, 25/day). ETFs get news about their top 5 companies instead (`lib/etf-constituents.ts`): London ETFs map to a US twin fund (VWRP → VT, …) whose holdings come from Alpha Vantage `ETF_PROFILE`; each story is tagged "Company ≈X% of fund". To support another ETF, add it to `US_TWIN`.
