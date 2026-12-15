@@ -1,3 +1,4 @@
+import { displayTicker } from "@/lib/t212";
 import type { HoldingSummary, PortfolioInsight, HoldingSignal } from "@/lib/insights";
 
 export function dailyDigestEmail({
@@ -23,7 +24,7 @@ export function dailyDigestEmail({
   const pnlColour = totalPnl >= 0 ? "#059669" : "#dc2626";
 
   const signalMap = new Map<string, HoldingSignal>(
-    (insight.holdingSignals ?? []).map((s) => [s.ticker, s])
+    (insight.holdingSignals ?? []).map((s) => [displayTicker(s.ticker).toUpperCase(), s])
   );
 
   const SIGNAL_STYLE: Record<string, { bg: string; color: string }> = {
@@ -36,7 +37,7 @@ export function dailyDigestEmail({
     .map((h) => {
       const isTracked = h.allocationPct != null && h.pnlPct != null;
       const pnlColour = isTracked && h.pnlPct! >= 0 ? "#059669" : "#dc2626";
-      const sig = signalMap.get(h.ticker);
+      const sig = signalMap.get(displayTicker(h.ticker).toUpperCase());
       const sigStyle = sig ? SIGNAL_STYLE[sig.verdict] : null;
       const signalBadge = sig && sigStyle
         ? `<span style="display:inline-block;margin-left:6px;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700;background:${sigStyle.bg};color:${sigStyle.color};">${sig.verdict}</span>`

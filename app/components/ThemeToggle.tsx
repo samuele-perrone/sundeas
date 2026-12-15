@@ -69,7 +69,7 @@ export default function ThemeToggle({ className = "" }: { className?: string }) 
     <div
       role="group"
       aria-label="Colour theme"
-      className={`inline-flex items-center gap-0.5 rounded-full border border-[var(--border)] bg-[var(--background)] p-0.5 ${className}`}
+      className={`${/(^|\s)hidden(\s|$)/.test(className) ? "" : "inline-flex "}items-center gap-0.5 rounded-full border border-[var(--border)] bg-[var(--background)] p-0.5 ${className}`}
     >
       {OPTIONS.map((o) => {
         const active = mode === o.mode;
@@ -81,7 +81,7 @@ export default function ThemeToggle({ className = "" }: { className?: string }) 
             aria-pressed={active}
             title={o.label}
             onClick={() => apply(o.mode)}
-            className={`flex h-7 w-7 items-center justify-center rounded-full transition-colors ${
+            className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
               active
                 ? "bg-[var(--surface)] text-[var(--foreground)] shadow-sm"
                 : "text-[var(--muted)] hover:text-[var(--foreground)]"

@@ -1,18 +1,21 @@
 "use client";
 
-import { createClient } from "@/lib/supabase/client";
-import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
-export default function LoginForm() {
-  const supabase = createClient();
-  const searchParams = useSearchParams();
-  const next = searchParams.get("next") ?? "/portfolio";
+// Load the Supabase browser client only when someone actually signs in.
+async function browserClient() {
+  const { createClient } = await import("@/lib/supabase/client");
+  return createClient();
+}
+
+/** `next`: where to land after signing in (read on the server and passed in, so nothing renders differently in the browser). */
+export default function LoginForm({ next = "/portfolio" }: { next?: string }) {
 
   const [email, setEmail] = useState("");
   const [magicState, setMagicState] = useState<"idle" | "loading" | "sent">("idle");
 
   async function signInWithGoogle() {
+    const supabase = await browserClient();
     await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: `${location.origin}/api/auth/callback?next=${next}` },
@@ -22,6 +25,7 @@ export default function LoginForm() {
   async function signInWithMagicLink(e: React.FormEvent) {
     e.preventDefault();
     setMagicState("loading");
+    const supabase = await browserClient();
     await supabase.auth.signInWithOtp({
       email,
       options: { emailRedirectTo: `${location.origin}/api/auth/callback?next=${next}` },

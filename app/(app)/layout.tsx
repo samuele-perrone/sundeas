@@ -23,26 +23,26 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="flex min-h-screen flex-col bg-[var(--background)]">
       <header className="sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-5xl items-center gap-6 px-6 py-4">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:flex-nowrap sm:px-6 sm:py-4">
           <Link href="/portfolio" className="shrink-0" aria-label="Sundeas — portfolio">
             <Logo />
           </Link>
 
-          <nav className="flex flex-1 items-center gap-1">
+          <nav aria-label="Main" className="order-last -mx-3 flex w-full items-center gap-1 sm:order-none sm:mx-0 sm:w-auto sm:flex-1">
             {NAV.map(({ href, label }) => (
               <Link
                 key={href}
                 href={href}
-                className="rounded-lg px-3 py-1.5 text-sm font-medium text-[var(--muted)] transition-colors hover:bg-[var(--background)] hover:text-[var(--foreground)]"
+                className="rounded-lg px-3 py-2 text-sm font-medium text-[var(--muted)] transition-colors hover:bg-[var(--background)] hover:text-[var(--foreground)]"
               >
                 {label}
               </Link>
             ))}
           </nav>
 
-          <div className="flex items-center gap-4 shrink-0">
+          <div className="ml-auto flex shrink-0 items-center gap-3 sm:ml-0 sm:gap-4">
             <ThemeToggle />
-            <span className="hidden text-xs text-[var(--muted)] sm:block">
+            <span className="hidden max-w-[16rem] truncate text-xs text-[var(--muted)] lg:block">
               {user.email}
             </span>
             <SignOutButton />

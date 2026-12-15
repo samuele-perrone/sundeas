@@ -64,7 +64,8 @@ export default async function PortfolioPage() {
     holdingSignals?: HoldingSignal[];
   } | null;
 
-  const signalMap = new Map((insight?.holdingSignals ?? []).map((s) => [s.ticker, s]));
+  // Match on the display form so "VWRP" (AI output) and "VWRPl" (T212 ticker) line up.
+  const signalMap = new Map((insight?.holdingSignals ?? []).map((s) => [displayTicker(s.ticker).toUpperCase(), s]));
 
   const { data: holdings } = await supabase
     .from("holdings")
@@ -102,9 +103,9 @@ export default async function PortfolioPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-6 py-10">
+    <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
       {/* Header */}
-      <div className="mb-8 flex items-start justify-between gap-4">
+      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-[var(--foreground)]">
             {portfolios.map((p) => p.name).join(" + ")}
@@ -113,7 +114,7 @@ export default async function PortfolioPage() {
             <p className="mt-1 text-xs text-[var(--muted)]">Last synced {lastSync}</p>
           )}
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {t212Portfolio && <DisconnectButton portfolioId={t212Portfolio.id} />}
           {t212Portfolio && <SyncButton portfolioId={t212Portfolio.id} />}
           <Link
@@ -161,21 +162,21 @@ export default async function PortfolioPage() {
 
       {/* Holdings table */}
       {holdings && holdings.length > 0 ? (
-        <div className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
+        <div className="overflow-x-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-[var(--border)]">
-                <th className="px-5 py-3 text-left text-xs font-semibold text-[var(--muted)]">Ticker</th>
-                <th className="px-5 py-3 text-right text-xs font-semibold text-[var(--muted)]">Quantity</th>
-                <th className="px-5 py-3 text-right text-xs font-semibold text-[var(--muted)]">Current price</th>
+                <th className="px-4 py-3 text-left text-xs sm:px-5 font-semibold text-[var(--muted)]">Ticker</th>
+                <th className="hidden px-5 py-3 text-right text-xs font-semibold text-[var(--muted)] lg:table-cell">Quantity</th>
+                <th className="hidden px-5 py-3 text-right text-xs font-semibold text-[var(--muted)] lg:table-cell">Current price</th>
                 <th className="px-5 py-3 text-right text-xs font-semibold text-[var(--muted)]">Value</th>
-                <th className="px-5 py-3 text-right text-xs font-semibold text-[var(--muted)]">Allocation</th>
+                <th className="hidden px-5 py-3 text-right text-xs font-semibold text-[var(--muted)] sm:table-cell">Allocation</th>
                 <th className="px-5 py-3 text-right text-xs font-semibold text-[var(--muted)]">P&amp;L</th>
               </tr>
             </thead>
             <tbody>
               {[...tracked, ...watching].map((h, i) => {
-                const signal = signalMap.get(bareTicker(h.ticker));
+                const signal = signalMap.get(displayTicker(h.ticker).toUpperCase());
                 const isTracked = h.quantity != null;
                 const value = isTracked ? h.quantity * (h.current_price ?? 0) : 0;
                 const alloc = isTracked && totalValue > 0 ? (value / totalValue) * 100 : 0;
@@ -190,9 +191,9 @@ export default async function PortfolioPage() {
                     key={h.id}
                     className={`border-b border-[var(--border)] last:border-0 ${i % 2 === 1 ? "bg-[var(--background)]/40" : ""}`}
                   >
-                    <td className="px-5 py-3.5">
+                    <td className="px-4 py-3.5 sm:px-5">
                       <span className="font-semibold text-[var(--foreground)]">{displayTicker(h.name ?? h.ticker)}</span>
-                      <span className="ml-2 text-xs text-[var(--muted)]">{h.ticker}</span>
+                      <span className="ml-2 hidden text-xs text-[var(--muted)] sm:inline">{h.ticker}</span>
                       {signal && <span className="ml-2"><SignalBadge verdict={signal.verdict} /></span>}
                       {!isTracked && (
                         <span className="ml-2 rounded-full bg-[var(--background)] px-2 py-0.5 text-[10px] font-medium text-[var(--muted)]">
@@ -200,16 +201,16 @@ export default async function PortfolioPage() {
                         </span>
                       )}
                     </td>
-                    <td className="px-5 py-3.5 text-right text-[var(--foreground)]">
+                    <td className="hidden px-5 py-3.5 text-right text-[var(--foreground)] lg:table-cell">
                       {isTracked ? h.quantity.toLocaleString("en-GB", { maximumFractionDigits: 4 }) : "—"}
                     </td>
-                    <td className="px-5 py-3.5 text-right text-[var(--foreground)]">
+                    <td className="hidden px-5 py-3.5 text-right text-[var(--foreground)] lg:table-cell">
                       {isTracked ? `£${(h.current_price ?? 0).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "—"}
                     </td>
                     <td className="px-5 py-3.5 text-right font-medium text-[var(--foreground)]">
                       {isTracked ? `£${value.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "—"}
                     </td>
-                    <td className="px-5 py-3.5 text-right">
+                    <td className="hidden px-5 py-3.5 text-right sm:table-cell">
                       {isTracked ? (
                         <>
                           <span className="text-[var(--foreground)]">{alloc.toFixed(1)}%</span>
@@ -229,7 +230,7 @@ export default async function PortfolioPage() {
                           <span className={pnl >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}>
                             {pnl >= 0 ? "+" : "−"}£{Math.abs(pnl).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </span>
-                          <span className={`ml-1 text-xs ${pnlPct >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}>
+                          <span className={`block text-xs sm:ml-1 sm:inline ${pnlPct >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}>
                             ({pnlPct >= 0 ? "+" : ""}{pnlPct.toFixed(1).replace("-", "−")}%)
                           </span>
                         </>

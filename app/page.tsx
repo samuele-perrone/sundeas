@@ -63,16 +63,17 @@ export default function Home() {
     <div className="flex flex-col min-h-full">
       {/* Nav */}
       <header className="sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-6 py-4">
-          <Logo size="md" />
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:py-4">
+          <Logo size="sm" className="sm:hidden" />
+          <Logo size="md" className="hidden sm:inline-flex" />
           <div className="flex items-center gap-3 sm:gap-4">
             <ThemeToggle className="hidden sm:inline-flex" />
-            <Link href="/login" className="text-sm font-medium text-[var(--muted)] hover:text-[var(--foreground)]">
+            <Link href="/login" className="inline-block py-2 text-sm font-medium text-[var(--muted)] hover:text-[var(--foreground)]">
               Sign in
             </Link>
             <Link
               href="/login"
-              className="rounded-full bg-[var(--accent)] px-5 py-2 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90"
+              className="whitespace-nowrap rounded-full bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90 sm:px-5"
             >
               Get started
             </Link>
@@ -235,7 +236,7 @@ export default function Home() {
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-6 text-xs text-[var(--muted)]">
           <span>© 2026 Sundeas</span>
           <ThemeToggle className="sm:hidden" />
-          <Link href="/disclaimer" className="hover:text-[var(--foreground)] underline">
+          <Link href="/disclaimer" className="inline-block py-1.5 underline hover:text-[var(--foreground)]">
             Disclaimer — not financial advice
           </Link>
         </div>

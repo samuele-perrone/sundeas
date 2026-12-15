@@ -54,7 +54,7 @@ export default function DisclaimerPage() {
           </Link>
           <div className="flex items-center gap-4">
             <ThemeToggle />
-            <Link href="/" className="text-sm text-[var(--muted)] hover:text-[var(--foreground)]">
+            <Link href="/" className="inline-block py-2 text-sm text-[var(--muted)] hover:text-[var(--foreground)]">
               ← Back
             </Link>
           </div>
@@ -80,12 +80,6 @@ export default function DisclaimerPage() {
           ))}
         </div>
 
-        <div className="mt-12 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 text-sm leading-relaxed text-[var(--muted)]">
-          If you have any questions about this disclaimer, please contact us at{" "}
-          <a href="mailto:hello@sundeas.com" className="text-[var(--accent)] hover:underline">
-            hello@sundeas.com
-          </a>.
-        </div>
         <div className="mt-12 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 text-sm leading-relaxed text-[var(--muted)]">
           If you have any questions about this disclaimer, please contact us at{" "}
           <a href="mailto:hello@sundeas.com" className="text-[var(--accent)] hover:underline">
