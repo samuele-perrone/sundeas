@@ -165,7 +165,7 @@ Example: [{"ticker":"VWRP","verdict":"HOLD","rationale":"flat trend, no material
   const [insightMsg, signalsMsg] = await Promise.all([
     anthropic.messages.create({
       model: "claude-haiku-4-5-20251001",
-      max_tokens: 800,
+      max_tokens: 2000,
       messages: [{ role: "user", content: insightPrompt }],
     }),
     anthropic.messages.create({
@@ -254,7 +254,7 @@ Rules:
   try {
     const msg = await anthropic.messages.create({
       model: "claude-haiku-4-5-20251001",
-      max_tokens: 900,
+      max_tokens: 1500,
       messages: [{ role: "user", content: prompt }],
     });
     const text = msg.content[0].type === "text" ? msg.content[0].text : "";
