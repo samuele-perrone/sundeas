@@ -53,7 +53,7 @@ export interface PortfolioInsight {
 const DAILY_FOCUS: Record<number, { label: string; instruction: string }> = {
   0: {
     label: "Long-term perspective",
-    instruction: `Zoom out to the long term. For marketContext, explain what long-term historical data says about the asset classes in this portfolio — average annual returns, drawdown recovery times, inflation-adjusted performance. For assessment, reflect on how this portfolio is positioned for a 10–20 year horizon. For recommendation, give one thought on how a long-term investor in this position might think about their next move. For suggestions, focus on assets that have historically complemented this type of portfolio over long periods.`,
+    instruction: `Zoom out to the long term. For marketContext, explain in general terms how the asset classes in this portfolio have tended to behave over long periods (without quoting figures), and how today's news fits that picture. For assessment, reflect on how this portfolio is positioned for a 10–20 year horizon. For recommendation, give one thought on how a long-term investor in this position might think about their next move. For suggestions, focus on assets that have historically complemented this type of portfolio over long periods.`,
   },
   1: {
     label: "Week ahead",
@@ -61,7 +61,7 @@ const DAILY_FOCUS: Record<number, { label: string; instruction: string }> = {
   },
   2: {
     label: "Holding deep-dive",
-    instruction: `Pick the largest holding and explain it in depth. For marketContext, describe what index or strategy this ETF tracks, which sectors dominate it, approximate ongoing charge (if known), and how it's performed in recent years. For assessment, explain what this one holding's dominance means for the portfolio's overall exposure — sectors, geographies, currencies. For recommendation, give one educational thought on concentration in a single fund. For suggestions, focus on what this holding lacks (e.g. missing sectors, geographies, or bond exposure).`,
+    instruction: `Pick the largest holding and explain it in depth. For marketContext, describe what this fund holds (from its description), which companies in today's news dominate it, and how its price has moved over the last 7 and 30 days. For assessment, explain what this one holding's dominance means for the portfolio's overall exposure — sectors, geographies, currencies. For recommendation, give one educational thought on concentration in a single fund. For suggestions, focus on what this holding lacks (e.g. missing sectors, geographies, or bond exposure).`,
   },
   3: {
     label: "Risk & concentration",
@@ -101,7 +101,10 @@ export async function generateDailyInsight(
         h.quantity != null && h.allocationPct != null && h.pnlPct != null
           ? `${h.allocationPct.toFixed(1)}% of portfolio, P&L ${h.pnlPct >= 0 ? "+" : ""}${h.pnlPct.toFixed(1)}%`
           : "watch-only — no position size tracked";
-      return `- ${h.name} (${h.ticker}): ${sizeLine}` + (h.targetWeight ? `, target ${h.targetWeight}%` : "");
+      // Give the model the fund's real description so it doesn't invent one (it once called VWRP "ex-UK").
+      const fund = ETF_CATALOG[baseTicker(h.ticker)];
+      const fundLine = fund ? ` — ${fund.name}: ${fund.covers}` : "";
+      return `- ${h.name} (${h.ticker})${fundLine}: ${sizeLine}` + (h.targetWeight ? `, target ${h.targetWeight}%` : "");
     })
     .join("\n");
 
@@ -145,6 +148,11 @@ Respond with a JSON object with exactly these five fields:
 - "riskNote": 1 sentence on the single most relevant risk given today's focus angle.
 - "suggestions": an array of 2-3 ideas to research, each an object with "title" (the gap or asset class, e.g. "Global bonds"), "reason" (1-2 sentences on what it would add to THIS portfolio and the trade-off — follow the focus instructions above), and "exampleTicker" (one ticker from the list below that is a typical way to get that exposure, or null if none fits). Use only tickers from this list; never one the portfolio already holds:
 ${catalogForPrompt(held)}
+
+Accuracy rules (these override the focus instructions):
+- Describe a fund only with the description given above. If a holding has no description, don't state what it tracks, its fees or its history.
+- Use no figures (fees, returns, yields, percentages, historical averages) except those in the data above.
+- Each suggestion's "title" must describe what its exampleTicker fund actually holds (e.g. IGLT is UK government bonds, not equities).
 
 Important: frame everything as educational information, not personal financial advice. Do not say "you should" — use "it may be worth considering", "historically", "educational context" or similar language. Be specific and concrete — avoid generic statements that would apply to any portfolio. Make the content genuinely different from a generic daily briefing.`;
 

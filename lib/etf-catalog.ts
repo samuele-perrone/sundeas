@@ -5,7 +5,7 @@
  * `news`: regex alternatives matched (whole words, case-insensitive) against general market headlines.
  */
 export const ETF_CATALOG: Record<string, { name: string; covers: string; news: string }> = {
-  VWRP: { name: "Vanguard FTSE All-World (Acc)", covers: "Global equities, developed + emerging", news: String.raw`global (stocks|equities|markets)|world stocks|wall street|stock market` },
+  VWRP: { name: "Vanguard FTSE All-World (Acc)", covers: "Global equities: large and mid caps across developed and emerging markets, including the UK, weighted by market cap (so mostly US)", news: String.raw`global (stocks|equities|markets)|world stocks|wall street|stock market` },
   VUAG: { name: "Vanguard S&P 500 (Acc)", covers: "US large caps", news: String.raw`s&p 500|wall street|us stocks` },
   EQQQ: { name: "Invesco EQQQ Nasdaq-100", covers: "US large-cap tech", news: String.raw`nasdaq|tech stocks|big tech` },
   VERG: { name: "Vanguard FTSE Developed Europe ex UK (Acc)", covers: "European equities", news: String.raw`europe|european|stoxx|ecb|euro ?zone` },

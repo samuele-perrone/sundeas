@@ -20,7 +20,7 @@ export function dailyDigestEmail({
   date: string;
   focusLabel?: string;
 }) {
-  const pnlSign = totalPnl >= 0 ? "+" : "";
+  const pnlSign = totalPnl >= 0 ? "+" : "−";
   const pnlColour = totalPnl >= 0 ? "#059669" : "#dc2626";
 
   const signalMap = new Map<string, HoldingSignal>(
