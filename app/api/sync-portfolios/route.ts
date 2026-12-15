@@ -1,7 +1,8 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getPortfolio, getCash, tickerDisplay, displayTicker } from "@/lib/t212";
 import { getMarketData, type NewsArticle, type PriceTrend } from "@/lib/market-data";
-import { generateDailyInsight, saveInsight, type HoldingSummary } from "@/lib/insights";
+import { addIdeaOutlooks, generateDailyInsight, saveInsight, type HoldingSummary } from "@/lib/insights";
+import { createIdeaContextLoader } from "@/lib/idea-context";
 import { dailyDigestEmail } from "@/lib/emails/daily-digest";
 import { Resend } from "resend";
 import { NextRequest, NextResponse } from "next/server";
@@ -117,6 +118,7 @@ export async function GET(request: NextRequest) {
   }
 
   // Step 4: generate + save an insight, and email the digest, per portfolio.
+  const loadIdeaContext = createIdeaContextLoader(); // shared across portfolios: one fetch per ETF
   let synced = 0;
   let errors = 0;
   const date = new Date().toLocaleDateString("en-GB", {
@@ -170,6 +172,12 @@ export async function GET(request: NextRequest) {
       const insight = await generateDailyInsight(
         holdingSummaries, totalValue, "GBP", todayDate, tickerNews, tickerTrend
       );
+      // Real news + price trend behind each idea's example fund (best effort; never blocks the digest).
+      try {
+        insight.suggestions = await addIdeaOutlooks(insight.suggestions, loadIdeaContext);
+      } catch (err) {
+        console.error(`Idea outlooks failed for portfolio ${portfolio.id}:`, err);
+      }
       await saveInsight(portfolio.id, insight);
 
       const { data: { user: authUser } } = await admin.auth.admin.getUserById(portfolio.user_id);

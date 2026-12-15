@@ -5,6 +5,8 @@ import DisconnectButton from "@/app/components/DisconnectButton";
 import SignalBadge from "@/app/components/SignalBadge";
 import SuggestionDisclaimer from "@/app/components/SuggestionDisclaimer";
 import { displayTicker } from "@/lib/t212";
+import IdeaOutlookPanel from "@/app/components/IdeaOutlook";
+import type { IdeaOutlook } from "@/lib/insights";
 
 export const metadata = { title: "Portfolio" };
 
@@ -28,10 +30,10 @@ export default async function PortfolioPage() {
   if (!portfolios || portfolios.length === 0) {
     return (
       <div className="mx-auto flex w-full max-w-5xl flex-col items-center justify-center gap-4 px-6 py-24 text-center">
-        <div className="text-4xl">📊</div>
-        <h1 className="text-2xl font-bold text-[var(--foreground)]">No portfolio yet</h1>
-        <p className="max-w-sm text-[var(--muted)]">
-          Connect Trading 212, or add what you hold by hand, from Settings.
+        <h1 className="text-2xl font-bold text-[var(--foreground)]">Set up your portfolio</h1>
+        <p className="max-w-md text-[var(--muted)]">
+          Connect Trading 212 with a read-only API key, or add what you hold by hand. Your first briefing,
+          with news on each holding, a signal for each and ideas to research, arrives the next morning.
         </p>
         <Link
           href="/settings"
@@ -58,7 +60,7 @@ export default async function PortfolioPage() {
     assessment: string;
     recommendation: string;
     riskNote: string;
-    suggestions?: { title: string; reason: string; exampleTicker?: string | null; exampleName?: string }[];
+    suggestions?: { title: string; reason: string; exampleTicker?: string | null; exampleName?: string; outlook?: IdeaOutlook }[];
     holdingSignals?: HoldingSignal[];
   } | null;
 
@@ -301,6 +303,7 @@ export default async function PortfolioPage() {
                       <p className="mb-1 text-xs text-[var(--muted)]">Example: {s.exampleName}</p>
                     )}
                     <p className="text-sm leading-relaxed text-[var(--muted)]">{s.reason}</p>
+                    {s.outlook && <IdeaOutlookPanel outlook={s.outlook} />}
                   </div>
                 ))}
               </div>

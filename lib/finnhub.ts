@@ -88,3 +88,23 @@ export async function fetchPriceTrend(symbol: string): Promise<PriceTrend | null
     return null;
   }
 }
+
+/** Latest general market headlines (free tier: ~100 items covering roughly the last day). */
+export async function fetchMarketNews(): Promise<NewsArticle[]> {
+  try {
+    const data = await finnhubFetch<FinnhubNewsItem[]>("/news", { category: "general" });
+    return (data ?? [])
+      .filter((item) => item.headline && item.url)
+      .map((item) => ({
+        headline: item.headline,
+        summary: item.summary ?? "",
+        url: item.url,
+        source: item.source ?? "Finnhub",
+        sentimentScore: null,
+        publishedAt: new Date(item.datetime * 1000).toISOString(),
+      }));
+  } catch (err) {
+    console.error("Finnhub market news failed:", err);
+    return [];
+  }
+}

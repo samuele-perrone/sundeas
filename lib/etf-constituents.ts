@@ -23,6 +23,11 @@ const US_TWIN: Record<string, string> = {
   // MSCI World
   SWDA: "URTH",
   IWDA: "URTH",
+  // Approximate US stand-ins (same style, US-only holdings) — used for news on their largest companies
+  VHYG: "VYM", // dividend payers
+  IWFV: "VTV", // value
+  WSML: "VB", // small caps
+  IWDP: "VNQ", // property / REITs
 };
 
 /** US-listed ETFs held directly: their own holdings are available. */

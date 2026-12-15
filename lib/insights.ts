@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { ETF_CATALOG, baseTicker, catalogForPrompt } from "@/lib/etf-catalog";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { NewsArticle, PriceTrend } from "@/lib/market-data";
+import type { IdeaContext } from "@/lib/idea-context";
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
@@ -24,6 +25,16 @@ export interface HoldingSignal {
   rationale: string; // one short phrase, max 10 words
 }
 
+/** Balanced, data-grounded view on an idea's example ETF. Not a forecast. */
+export interface IdeaOutlook {
+  tone: "positive" | "mixed" | "negative"; // tone of the recent news, not a price prediction
+  upside: string;                          // why it could rise
+  risks: string;                           // what could hold it back
+  trend7d: number | null;
+  trend30d: number | null;
+  news: { headline: string; url: string; source: string; publishedAt: string }[];
+}
+
 export interface PortfolioInsight {
   marketContext: string;   // what's happening in markets relevant to holdings
   assessment: string;      // hold vs rebalance — plain English
@@ -34,6 +45,7 @@ export interface PortfolioInsight {
     reason: string;
     exampleTicker?: string | null; // validated against lib/etf-catalog.ts; anything else is dropped
     exampleName?: string;
+    outlook?: IdeaOutlook;          // added by addIdeaOutlooks() from real news + price data
   }[];
   holdingSignals: HoldingSignal[]; // per-holding educational signal
 }
@@ -194,5 +206,84 @@ export async function saveInsight(portfolioId: string, insight: PortfolioInsight
     portfolio_id: portfolioId,
     content: insight.recommendation,
     market_context: insight as unknown as Record<string, unknown>,
+  });
+}
+
+/**
+ * Adds an outlook to each idea that has an example ETF: its real price trend, recent news,
+ * and a balanced "why it could rise / what could hold it back" written only from that data.
+ */
+export async function addIdeaOutlooks(
+  suggestions: PortfolioInsight["suggestions"],
+  getContext: (ticker: string) => Promise<IdeaContext>
+): Promise<PortfolioInsight["suggestions"]> {
+  const withTicker = suggestions.filter((s) => s.exampleTicker);
+  if (withTicker.length === 0) return suggestions;
+
+  const contexts = new Map<string, IdeaContext>();
+  for (const s of withTicker) contexts.set(s.exampleTicker!, await getContext(s.exampleTicker!));
+
+  const pct = (v: number | null | undefined) => (v == null ? "n/a" : `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`);
+  const block = withTicker
+    .map((s) => {
+      const ctx = contexts.get(s.exampleTicker!)!;
+      const news = ctx.news.length
+        ? ctx.news
+            .map((n) => `  - ${n.about ? `[${n.about}] ` : ""}"${n.headline}" (${n.source}, ${new Date(n.publishedAt).toLocaleDateString("en-GB")})${n.summary ? ` — ${n.summary.slice(0, 220)}` : ""}`)
+            .join("\n")
+        : "  - No recent news found.";
+      return `${s.exampleTicker} — ${s.exampleName} (idea: ${s.title})\nPrice trend: ${pct(ctx.trend?.changePct7d)} over 7 days, ${pct(ctx.trend?.changePct30d)} over 30 days.\nRecent news:\n${news}`;
+    })
+    .join("\n\n");
+
+  const prompt = `You are an investment education assistant. For each fund below, write a short, balanced outlook using ONLY the price trend and news given. Reply with ONLY a valid JSON array, no other text.
+
+${block}
+
+Each item: {"ticker":"<exact ticker>","tone":"positive"|"mixed"|"negative","upside":"<1-2 sentences: what in this news or trend could support the fund rising>","risks":"<1 sentence: what could hold it back>"}
+
+Rules:
+- "tone" describes the recent news and trend, not a prediction.
+- Never forecast a price, a percentage gain or a target, and never say it "will" rise. Use "could", "may", "if".
+- Use no figures except the price trend numbers given. Name the specific news you rely on.
+- Where a news line is tagged [Company ≈X% of fund], it is about one of the fund's holdings; weigh it by that weight.
+- If there is no news, say so in "upside" and base it on the trend alone.
+- Plain English, educational, never "you should".`;
+
+  let parsed: { ticker: string; tone: IdeaOutlook["tone"]; upside: string; risks: string }[] = [];
+  try {
+    const msg = await anthropic.messages.create({
+      model: "claude-haiku-4-5-20251001",
+      max_tokens: 900,
+      messages: [{ role: "user", content: prompt }],
+    });
+    const text = msg.content[0].type === "text" ? msg.content[0].text : "";
+    const arr = text.match(/\[[\s\S]*\]/);
+    parsed = arr ? JSON.parse(arr[0]) : [];
+  } catch (err) {
+    console.error("Idea outlooks failed:", err);
+  }
+
+  return suggestions.map((s) => {
+    if (!s.exampleTicker) return s;
+    const ctx = contexts.get(s.exampleTicker)!;
+    const o = parsed.find((p) => p.ticker?.toUpperCase() === s.exampleTicker);
+    if (!o?.upside || !o?.risks) return s;
+    return {
+      ...s,
+      outlook: {
+        tone: (["positive", "mixed", "negative"] as const).includes(o.tone) ? o.tone : "mixed",
+        upside: o.upside,
+        risks: o.risks,
+        trend7d: ctx.trend?.changePct7d ?? null,
+        trend30d: ctx.trend?.changePct30d ?? null,
+        news: ctx.news.slice(0, 2).map((n) => ({
+          headline: n.headline,
+          url: n.url,
+          source: n.about ? `${n.about} · ${n.source}` : n.source,
+          publishedAt: n.publishedAt,
+        })),
+      },
+    };
   });
 }

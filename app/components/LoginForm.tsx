@@ -7,7 +7,7 @@ import { useState } from "react";
 export default function LoginForm() {
   const supabase = createClient();
   const searchParams = useSearchParams();
-  const next = searchParams.get("next") ?? "/dashboard";
+  const next = searchParams.get("next") ?? "/portfolio";
 
   const [email, setEmail] = useState("");
   const [magicState, setMagicState] = useState<"idle" | "loading" | "sent">("idle");

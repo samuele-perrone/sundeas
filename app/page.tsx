@@ -27,7 +27,7 @@ const steps = [
   {
     step: "03",
     title: "Read your daily briefing",
-    body: "A plain-English briefing on your dashboard and in your inbox: what moved, what it means for your mix, and what to look into next.",
+    body: "A plain-English briefing in the app and in your inbox: what moved, what it means for your mix, and what to look into next.",
   },
 ];
 
