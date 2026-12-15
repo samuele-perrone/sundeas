@@ -38,11 +38,6 @@ export default async function DashboardPage() {
     suggestions?: { title: string; exampleTicker?: string | null }[];
   } | null;
 
-  const signalCounts = (insight?.holdingSignals ?? []).reduce(
-    (acc, s) => ({ ...acc, [s.verdict]: (acc[s.verdict] ?? 0) + 1 }),
-    {} as Record<string, number>
-  );
-
   const name = user!.user_metadata?.full_name?.split(" ")[0] ?? "there";
   const hasPortfolio = (portfolios?.length ?? 0) > 0;
 
@@ -112,31 +107,6 @@ export default async function DashboardPage() {
           </span>
         </Link>
 
-        {/* Signals card */}
-        <Link
-          href={hasPortfolio ? "/portfolio" : "/settings"}
-          className="group flex flex-col gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 transition-shadow hover:shadow-md"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-2xl">✨</span>
-            {insight ? (
-              <span className="text-xs font-medium text-[var(--muted)]">
-                {Object.entries(signalCounts).map(([v, c]) => `${c} ${v}`).join(" · ") || "No signals"}
-              </span>
-            ) : (
-              <span className="text-xs font-medium text-[var(--muted)]">Pending</span>
-            )}
-          </div>
-          <div>
-            <h2 className="font-semibold text-[var(--foreground)]">AI signals</h2>
-            <p className="mt-0.5 text-sm text-[var(--muted)]">
-              Per-holding BUY/SELL/HOLD signals based on real news and price trend.
-            </p>
-          </div>
-          <span className="text-sm font-medium text-[var(--accent)] group-hover:underline">
-            {hasPortfolio ? "View signals →" : "Set up a portfolio →"}
-          </span>
-        </Link>
       </div>
 
       {!hasPortfolio && (
