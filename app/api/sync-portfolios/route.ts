@@ -106,7 +106,8 @@ export async function GET(request: NextRequest) {
           headline: n.headline,
           summary: n.summary,
           url: n.url,
-          source: n.source,
+          // ETF constituent stories carry their company + weight, e.g. "Apple ≈4.1% of fund · Reuters"
+          source: n.about ? `${n.about} · ${n.source}` : n.source,
           sentiment_score: n.sentimentScore,
           published_at: n.publishedAt,
         })),

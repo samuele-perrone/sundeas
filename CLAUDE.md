@@ -39,6 +39,10 @@ Supabase Auth with Google/Apple OAuth + Magic Link (no passwords). Callback at `
 
 Tailwind CSS v4 — `@import "tailwindcss"` and `@theme` blocks in `globals.css`. No `tailwind.config.*` file.
 
+### Market data (`lib/market-data.ts`)
+
+Free tiers only: Finnhub = US company news; Alpha Vantage = daily prices (London as `.LON`, 1 req/s, 25/day). ETFs get news about their top 5 companies instead (`lib/etf-constituents.ts`): London ETFs map to a US twin fund (VWRP → VT, …) whose holdings come from Alpha Vantage `ETF_PROFILE`; each story is tagged "Company ≈X% of fund". To support another ETF, add it to `US_TWIN`.
+
 ### Cron jobs (`vercel.json`)
 
 | Route | Schedule (UTC) |

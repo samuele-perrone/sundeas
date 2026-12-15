@@ -1,5 +1,6 @@
 import * as finnhub from "./finnhub";
 import * as alphavantage from "./alphavantage";
+import { getConstituentNews, isKnownLondonEtf } from "./etf-constituents";
 
 export interface NewsArticle {
   headline: string;
@@ -8,6 +9,8 @@ export interface NewsArticle {
   source: string;
   sentimentScore: number | null;
   publishedAt: string; // ISO
+  /** Set when the holding is an ETF and this story is about one of its top companies, e.g. "Apple ≈4.1% of fund". */
+  about?: string;
 }
 
 export interface PriceTrend {
@@ -43,20 +46,25 @@ function resolveListing(ticker: string): { base: string; london: boolean | null 
  * So: news from Finnhub (non-London listings only), price trend from Alpha Vantage.
  */
 export async function getMarketData(ticker: string): Promise<TickerMarketData> {
-  const { base, london } = resolveListing(ticker);
+  const resolved = resolveListing(ticker);
+  const base = resolved.base;
+  const london = resolved.london ?? (isKnownLondonEtf(base) ? true : null);
   const to = new Date();
   const from = new Date(to.getTime() - 7 * 24 * 60 * 60 * 1000);
   const fmt = (d: Date) => d.toISOString().slice(0, 10);
 
   let symbolUsed: string | null = null;
 
+  // ETFs: news about their largest underlying companies. Everything else: the company's own news.
+  const constituentNews = await getConstituentNews(base, fmt(from), fmt(to));
+  const isEtf = constituentNews !== null;
   const news: NewsArticle[] =
-    london === true ? [] : await finnhub.fetchCompanyNews(base, fmt(from), fmt(to));
-  if (news.length > 0) symbolUsed = base;
+    constituentNews ?? (london === true ? [] : await finnhub.fetchCompanyNews(base, fmt(from), fmt(to)));
+  if (news.length > 0 && !isEtf) symbolUsed = base;
 
   // Unknown exchange: if Finnhub found US company news, it's a US listing; otherwise try US then London.
   const trendCandidates =
-    london === true ? [`${base}.LON`] : news.length > 0 ? [base] : [base, `${base}.LON`];
+    london === true ? [`${base}.LON`] : news.length > 0 || isEtf ? [base] : [base, `${base}.LON`];
 
   let trend: PriceTrend | null = null;
   for (const symbol of trendCandidates) {
@@ -67,5 +75,5 @@ export async function getMarketData(ticker: string): Promise<TickerMarketData> {
     }
   }
 
-  return { symbolUsed, news: news.slice(0, 5), trend };
+  return { symbolUsed, news: news.slice(0, isEtf ? 10 : 5), trend };
 }

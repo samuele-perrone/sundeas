@@ -96,15 +96,18 @@ export async function generateDailyInsight(
       const trendLine = trend
         ? `Price trend: ${trend.changePct7d != null ? `${trend.changePct7d >= 0 ? "+" : ""}${trend.changePct7d.toFixed(1)}% over 7 days` : "n/a"}, ${trend.changePct30d != null ? `${trend.changePct30d >= 0 ? "+" : ""}${trend.changePct30d.toFixed(1)}% over 30 days` : "n/a"}.`
         : "Price trend: no data available.";
+      const isEtf = news.some((n) => n.about);
       const newsLines = news.length
         ? news
-            .slice(0, 3)
-            .map((n) => `  - "${n.headline}" (${n.source}, ${new Date(n.publishedAt).toLocaleDateString("en-GB")})`)
+            .slice(0, isEtf ? 8 : 3)
+            .map((n) => `  - ${n.about ? `[${n.about}] ` : ""}"${n.headline}" (${n.source}, ${new Date(n.publishedAt).toLocaleDateString("en-GB")})`)
             .join("\n")
         : "  - No recent news found.";
       return `${h.ticker}:\n${trendLine}\n${newsLines}`;
     })
     .join("\n\n");
+
+  const etfNewsNote = `News lines tagged [Company ≈X% of fund] belong to a fund (ETF) holding: they are about one of the fund's largest underlying companies, not about the fund itself. Weigh each story's effect on the fund in proportion to that weight — a company at ~4% of a global fund moves it only slightly, even on big news — and say so when you reference it.`;
 
   const insightPrompt = `You are an investment education assistant. Today is ${dateStr}.
 
@@ -113,6 +116,8 @@ ${holdingsList}
 
 Recent news and price trend per holding (real data — use this, not general knowledge of these assets):
 ${marketDataBlock}
+
+${etfNewsNote}
 
 TODAY'S FOCUS: ${focus.label}
 ${focus.instruction}
@@ -133,6 +138,8 @@ ${holdingsList}
 
 Recent news and price trend per holding:
 ${marketDataBlock}
+
+${etfNewsNote}
 
 Each item: {"ticker":"<exact ticker>","verdict":"BUY"|"SELL"|"HOLD","rationale":"<max 8 words, no quotes, reference the news or trend>"}
 

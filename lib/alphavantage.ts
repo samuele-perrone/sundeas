@@ -60,6 +60,35 @@ export async function fetchCompanyNews(symbol: string): Promise<NewsArticle[]> {
   }
 }
 
+export interface EtfHolding {
+  symbol: string;
+  name: string;
+  weightPct: number;
+}
+
+/** Top holdings of a US-listed ETF (London listings return an empty object). Sorted by weight. */
+export async function fetchEtfHoldings(symbol: string): Promise<EtfHolding[]> {
+  try {
+    const data = await avFetch<{
+      holdings?: { symbol: string; description: string; weight: string }[];
+      Information?: string;
+      Note?: string;
+    }>({ function: "ETF_PROFILE", symbol });
+    if (!data.holdings?.length) {
+      const notice = data.Information ?? data.Note;
+      if (notice) console.warn(`Alpha Vantage ETF holdings unavailable for ${symbol}: ${notice.slice(0, 120)}`);
+      return [];
+    }
+    return data.holdings
+      .map((h) => ({ symbol: h.symbol, name: h.description, weightPct: Number(h.weight) * 100 }))
+      .filter((h) => h.symbol && Number.isFinite(h.weightPct))
+      .sort((a, b) => b.weightPct - a.weightPct);
+  } catch (err) {
+    console.error(`Alpha Vantage ETF holdings failed for ${symbol}:`, err);
+    return [];
+  }
+}
+
 export async function fetchPriceTrend(symbol: string): Promise<PriceTrend | null> {
   try {
     const data = await avFetch<{
