@@ -1,59 +1,49 @@
+import { Fragment } from "react";
 import type { IdeaOutlook } from "@/lib/insights";
 
-const TONE: Record<IdeaOutlook["tone"], { label: string; className: string }> = {
-  positive: { label: "Positive", className: "bg-emerald-100 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-300" },
-  mixed: { label: "Mixed", className: "bg-amber-100 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300" },
-  negative: { label: "Negative", className: "bg-red-100 text-red-800 dark:bg-red-400/15 dark:text-red-300" },
-};
-
 function pct(v: number | null) {
-  if (v == null) return "n/a";
+  if (v == null) return null;
   return `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(1)}%`;
 }
 
-function pctClass(v: number | null) {
-  if (v == null) return "text-[var(--muted)]";
-  return v >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400";
-}
-
-/** Outlook under an "idea to research": news tone, real price trend, both sides of the case, sources. */
+/**
+ * Outlook under a "potential buy", laid out exactly like the morning email:
+ * why it could rise, what could hold it back, then "News tone · 7 days · 30 days".
+ * The website adds the source links (the email doesn't carry them).
+ */
 export default function IdeaOutlookPanel({ outlook }: { outlook: IdeaOutlook }) {
-  const tone = TONE[outlook.tone] ?? TONE.mixed;
+  const d7 = pct(outlook.trend7d);
+  const d30 = pct(outlook.trend30d);
   return (
-    <div className="mt-3 flex flex-col gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] p-4">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-        <span className={`rounded-md px-2 py-0.5 font-semibold ${tone.className}`}>News tone: {tone.label}</span>
-        <span className="text-[var(--muted)]">
-          Price: 7 days <span className={`font-medium ${pctClass(outlook.trend7d)}`}>{pct(outlook.trend7d)}</span>
-          {" · "}30 days <span className={`font-medium ${pctClass(outlook.trend30d)}`}>{pct(outlook.trend30d)}</span>
-        </span>
-      </div>
+    <div className="mt-2 flex flex-col gap-1.5">
       <p className="text-sm leading-relaxed text-[var(--foreground)]">
-        <span className="font-semibold">Why it could rise: </span>
-        {outlook.upside}
+        <strong className="font-semibold">Why it could rise:</strong> {outlook.upside}
       </p>
       <p className="text-sm leading-relaxed text-[var(--foreground)]">
-        <span className="font-semibold">What could hold it back: </span>
-        {outlook.risks}
+        <strong className="font-semibold">What could hold it back:</strong> {outlook.risks}
+      </p>
+      <p className="text-xs text-[var(--muted)]">
+        News tone: {outlook.tone}
+        {d7 && ` · 7 days ${d7}`}
+        {d30 && ` · 30 days ${d30}`}
       </p>
       {outlook.news.length > 0 && (
-        <ul className="flex flex-col gap-1.5 border-t border-[var(--border)] pt-2.5">
-          {outlook.news.map((n) => (
-            <li key={n.url}>
+        <p className="text-xs text-[var(--muted)]">
+          Sources:{" "}
+          {outlook.news.map((n, i) => (
+            <Fragment key={n.url}>
+              {i > 0 && " · "}
               <a
                 href={n.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-sm leading-snug text-[var(--foreground)] hover:text-[var(--accent)]"
+                className="underline decoration-[var(--border)] underline-offset-2 hover:text-[var(--accent)]"
               >
                 {n.headline}
               </a>
-              <span className="block text-xs text-[var(--muted)]">
-                {n.source} · {new Date(n.publishedAt).toLocaleDateString("en-GB")}
-              </span>
-            </li>
+            </Fragment>
           ))}
-        </ul>
+        </p>
       )}
     </div>
   );
