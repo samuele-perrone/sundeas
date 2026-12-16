@@ -6,12 +6,15 @@ import { createIdeaContextLoader } from "@/lib/idea-context";
 import { marketHoursLine } from "@/lib/market-hours";
 import { checkPriceAlerts } from "@/lib/price-alerts";
 import { gatherMoverCandidates, pickMarketMovers } from "@/lib/research/market-movers";
+import { loadDipDigest, type DipDigest } from "@/lib/research/dip-digest";
 import { exchangeFor } from "@/lib/market-hours";
 import { dailyDigestEmail } from "@/lib/emails/daily-digest";
 import { Resend } from "resend";
 import { NextRequest, NextResponse } from "next/server";
 
 // Cron job — runs daily at 8am UTC (vercel.json)
+// Briefings, market movers and up to 3 dip checks (AI calls) can take a few minutes.
+export const maxDuration = 300;
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 const FROM = process.env.RESEND_FROM!;
@@ -135,6 +138,18 @@ export async function GET(request: NextRequest) {
     console.error("Market movers: fetching news failed:", err);
     return [];
   });
+
+  // Dip finder section (superadmins only while it's being tested): built once, from this morning's scan.
+  const superadminIds = new Set(
+    ((await admin.from("profiles").select("id").eq("role", "superadmin")).data ?? []).map((p) => p.id as string)
+  );
+  let dipDigest: DipDigest | null = null;
+  if (portfolios.some((p) => superadminIds.has(p.user_id))) {
+    dipDigest = await loadDipDigest(admin).catch((err) => {
+      console.error("Dip digest failed:", err);
+      return null;
+    });
+  }
   let synced = 0;
   let errors = 0;
   const date = new Date().toLocaleDateString("en-GB", {
@@ -223,6 +238,7 @@ export async function GET(request: NextRequest) {
             appUrl: APP_URL,
             date,
             focusLabel: dayFocus,
+            dips: superadminIds.has(portfolio.user_id) ? dipDigest : null,
           }),
         });
       }

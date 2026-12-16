@@ -1,5 +1,6 @@
 import { displayTicker } from "@/lib/t212";
 import { marketHoursLine } from "@/lib/market-hours";
+import type { DipDigest } from "@/lib/research/dip-digest";
 import type { HoldingSummary, PortfolioInsight, HoldingSignal } from "@/lib/insights";
 
 export function dailyDigestEmail({
@@ -11,6 +12,7 @@ export function dailyDigestEmail({
   appUrl,
   date,
   focusLabel,
+  dips,
 }: {
   portfolioName: string;
   totalValue: number;
@@ -20,6 +22,7 @@ export function dailyDigestEmail({
   appUrl: string;
   date: string;
   focusLabel?: string;
+  dips?: DipDigest | null;
 }) {
   const pnlSign = totalPnl >= 0 ? "+" : "−";
   const pnlColour = totalPnl >= 0 ? "#059669" : "#dc2626";
@@ -152,6 +155,19 @@ export function dailyDigestEmail({
         <!-- Spacer -->
         <tr><td style="height:12px;"></td></tr>` : ""}
 
+        <!-- Dip finder (superadmins while testing): this morning's best-looking dips, checked -->
+        ${dips && (dips.items.length || dips.stillFalling.length) ? `
+        <tr><td style="background:#fff;border:1px solid #e1e7f0;border-radius:16px;padding:24px 28px;">
+          <p style="margin:0 0 4px;font-size:11px;font-weight:700;color:#1e3a8a;text-transform:uppercase;letter-spacing:.08em;">Dip finder: big drops worth a look</p>
+          <p style="margin:0 0 16px;font-size:12px;color:#5b6b82;">Well-known companies well below their 1-year high that are starting to recover, checked against the news</p>
+          ${dips.items.map((d, i) => dipItemHtml(d, i + 1, appUrl)).join("")}
+          ${dips.stillFalling.length ? `<p style="margin:0 0 12px;font-size:13px;line-height:1.6;color:#0b1730;"><strong>Still falling, avoid for now:</strong> ${dips.stillFalling.map((d) => `${d.name} (${d.ticker}, ${d.drawdownPct.toFixed(0)}% below its high)`).join(", ")}.</p>` : ""}
+          <p style="margin:0;font-size:11px;color:#5b6b82;">A dip that passes the checks is a good sign, not a guarantee. This is not financial advice. Past performance is not a guarantee of future results.</p>
+        </td></tr>
+
+        <!-- Spacer -->
+        <tr><td style="height:12px;"></td></tr>` : ""}
+
         <!-- Potential buys to research: same list as the dashboard (both read this briefing) -->
         ${buyItems ? `
         <tr><td style="background:#fff;border:1px solid #e1e7f0;border-radius:16px;padding:24px 28px;">
@@ -263,5 +279,29 @@ function moverHtml(m: NonNullable<PortfolioInsight["marketMovers"]>[number], ind
             <p style="margin:0;font-size:13px;line-height:1.6;color:#0b1730;"><strong>Why it matters:</strong> ${m.whyItMatters}</p>
             ${m.relevantToYou ? `<p style="margin:6px 0 0;font-size:13px;line-height:1.6;color:#0b1730;"><strong>Why it matters to you:</strong> ${m.relevantToYou}</p>` : ""}
             ${chips ? `<div style="margin-top:8px;">${chips}</div>` : ""}
+          </div>`;
+}
+
+const DIP_STYLE: Record<string, { bg: string; color: string }> = {
+  confirmed: { bg: "#d1fae5", color: "#065f46" },
+  wait: { bg: "#fef3c7", color: "#92400e" },
+  avoid: { bg: "#fee2e2", color: "#991b1b" },
+  "not-a-dip": { bg: "#eef2fa", color: "#1e3a8a" },
+};
+
+/** One checked dip, same wording as the Dip finder page. */
+function dipItemHtml(d: DipDigest["items"][number], index: number, appUrl: string) {
+  const st = DIP_STYLE[d.verdict] ?? DIP_STYLE.wait;
+  const growth =
+    d.revenueGrowthYoY != null ? ` · sales ${d.revenueGrowthYoY >= 0 ? "up" : "down"} ${Math.abs(d.revenueGrowthYoY).toFixed(0)}% on last year` : "";
+  return `
+          <div style="margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid #e1e7f0;">
+            <p style="margin:0 0 4px;font-size:15px;font-weight:700;color:#0b1730;">${index}. ${d.name} <span style="font-weight:400;color:#5b6b82;">${d.ticker}</span></p>
+            <p style="margin:0 0 8px;font-size:13px;color:#0b1730;"><strong>${d.drawdownPct.toFixed(0)}% cheaper</strong> than its 1-year high<span style="color:#5b6b82;">${growth}</span></p>
+            <p style="margin:0 0 6px;"><span style="display:inline-block;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:700;background:${st.bg};color:${st.color};">${d.title}</span></p>
+            <p style="margin:0;font-size:13px;line-height:1.6;color:#5b6b82;">${d.explanation}</p>
+            ${d.upside ? `<p style="margin:8px 0 0;font-size:13px;line-height:1.6;color:#0b1730;"><strong>Why it could rise:</strong> ${d.upside}</p>` : ""}
+            ${d.risks ? `<p style="margin:6px 0 0;font-size:13px;line-height:1.6;color:#0b1730;"><strong>What could keep it falling:</strong> ${d.risks}</p>` : ""}
+            <p style="margin:8px 0 0;font-size:13px;"><a href="${appUrl}/charts?t=${encodeURIComponent(d.ticker)}" style="color:#1e3a8a;font-weight:600;">See the full check →</a></p>
           </div>`;
 }
