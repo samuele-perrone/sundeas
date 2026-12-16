@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { askChecked } from "@/lib/ai";
 import { ETF_CATALOG, baseTicker } from "@/lib/etf-catalog";
+import { getFundCompanies } from "@/lib/etf-constituents";
 import { dropSentencesWith } from "@/lib/figure-check";
 import { fetchCompanyNews, fetchMarketNews } from "@/lib/finnhub";
 import type { HoldingSummary } from "@/lib/insights";
@@ -76,14 +77,22 @@ export async function pickMarketMovers(
 ): Promise<MarketMover[]> {
   if (candidates.length === 0) return [];
 
-  // What the user owns, including the biggest companies inside their funds, so relevance can be spotted.
-  const holdingLines = holdings
-    .map((h) => {
-      const fund = ETF_CATALOG[baseTicker(h.ticker)];
-      const inside = [...new Set((newsByTicker[h.ticker] ?? []).map((n) => n.about).filter(Boolean))];
-      return `- ${h.name}${fund ? ` (${fund.name}: ${fund.covers})` : ""}${h.allocationPct != null ? `, ${h.allocationPct.toFixed(1)}% of the portfolio` : ""}${inside.length ? `; its largest companies: ${inside.join(", ")}` : ""}`;
-    })
-    .join("\n");
+  // What the user owns, including each fund's ~30 largest companies with their weights, so the
+  // model can say "Broadcom is about 1.2% of VWRP" instead of guessing whether a fund holds it.
+  const holdingLines = (
+    await Promise.all(
+      holdings.map(async (h) => {
+        const base = baseTicker(h.ticker);
+        const fund = ETF_CATALOG[base];
+        const inside = await getFundCompanies(base, 30).catch(() => null);
+        const insideLine = inside?.length
+          ? `; its ${inside.length} largest companies (approximate share of the fund): ${inside.map((c) => `${c.name} ${c.weightPct.toFixed(1)}%`).join(", ")}`
+          : "";
+        return `- ${h.name}${fund ? ` (${fund.name}: ${fund.covers})` : ""}${h.allocationPct != null ? `, ${h.allocationPct.toFixed(1)}% of the portfolio` : ""}${insideLine}`;
+      })
+    )
+  ).join("\n");
+  void newsByTicker; // kept in the signature for callers; fund weights now come from getFundCompanies
 
   const list = candidates
     .map((n, i) => `[${i + 1}] ${n.publishedAt.slice(0, 16).replace("T", " ")} ${n.source}: "${n.headline}"${n.summary ? ` — ${n.summary.slice(0, 220)}` : ""}`)
@@ -102,9 +111,9 @@ Pick the 5 to 8 stories most likely to move share prices or matter to investors:
 - "title": a short plain-English headline (max 12 words)
 - "whyItMatters": 1-2 sentences on why it matters for the companies involved or the market, explained simply
 - "companies": the listed companies it affects most, each with "name", "ticker" (US ticker symbol if it's a US-listed company, else null) and "impact" on that company
-- "relevantToYou": 1 sentence if it touches their portfolio (a holding, or a large company inside one of their funds, naming its weight if given), else null
+- "relevantToYou": 1 sentence if it touches their portfolio (a holding, or a company in one of their funds' lists above, with its weight), else null
 
-Rules: use only the news above; never invent stories, deals or numbers, and use no figures that aren't in the news text. Never forecast prices. Plain English, educational, never "you should".`;
+Rules: use only the news and portfolio data above; never invent stories, deals or numbers, and use no figures that aren't in that data. Only say a fund holds a company, or give its weight, if the company is in that fund's list above; for any other company, don't guess (at most, say it isn't among the fund's largest holdings). Never forecast prices. Plain English, educational, never "you should".`;
 
   const { value, unsourced } = await askChecked(MoversSchema, prompt, 16000, "Market movers", (v) =>
     v.stories.flatMap((s) => [s.title, s.whyItMatters, s.relevantToYou ?? ""])

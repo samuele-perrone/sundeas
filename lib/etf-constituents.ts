@@ -1,3 +1,4 @@
+import { UNIVERSE } from "./research/dip-scan";
 import { fetchEtfHoldings } from "./alphavantage";
 import { fetchCompanyNews } from "./finnhub";
 import type { NewsArticle } from "./market-data";
@@ -41,12 +42,23 @@ function holdingsSourceFor(base: string): string | null {
   return US_TWIN[base] ?? (US_ETFS.has(base) ? base : null);
 }
 
+/** Clean names for well-known tickers (the data's descriptions can be "N/A" or "JPMORGAN CHASE &"). */
+const KNOWN_NAMES: Record<string, string> = {
+  ...UNIVERSE,
+  "BRK.B": "Berkshire Hathaway", PG: "Procter & Gamble", ABBV: "AbbVie", MRK: "Merck", WFC: "Wells Fargo",
+  META: "Meta", PLTR: "Palantir", LLY: "Eli Lilly", COST: "Costco", HD: "Home Depot", KO: "Coca-Cola",
+  UNH: "UnitedHealth", JPM: "JPMorgan", BAC: "Bank of America", CSCO: "Cisco", PEP: "PepsiCo", IBM: "IBM",
+};
+
 /** "ALPHABET INC CLASS C" → "Alphabet"; "NVIDIA CORP" → "Nvidia". */
-function companyName(description: string): string {
+function companyName(description: string, symbol?: string): string {
+  if (symbol && KNOWN_NAMES[symbol]) return KNOWN_NAMES[symbol];
+  if (/^n\/?a$/i.test(description.trim())) return symbol ?? description;
   const core = description
     .replace(/\bCLASS\s+[A-Z]\b.*$/i, "")
     .replace(/\.com\b/i, "")
     .replace(/\b(INC|CORP|CORPORATION|CO|LTD|PLC|HOLDINGS?|GROUP|COMPANY|N\.?V|S\.?A|AG|SE)\b\.?/gi, "")
+    .replace(/\s*(&|\band\b)\s*$/i, "")
     .replace(/[.,]+$/, "")
     .replace(/\s+/g, " ")
     .trim();
@@ -63,6 +75,42 @@ const ALIASES: Record<string, string[]> = {
 const TOP_COMPANIES = 5;
 const ARTICLES_PER_COMPANY = 2;
 
+export interface FundCompany {
+  name: string;
+  symbol: string;
+  weightPct: number;
+}
+
+// One Alpha Vantage call per fund per hour, however many features ask (news, market movers, ...).
+const holdingsMemo = new Map<string, { at: number; list: Promise<FundCompany[]> }>();
+
+/**
+ * A fund's largest companies with approximate weights (share classes merged, e.g. GOOGL + GOOG),
+ * largest first, or null if the ticker isn't a supported fund. Weights come from the US twin fund,
+ * so they're close to, not exactly, the London fund's.
+ */
+export async function getFundCompanies(base: string, limit = 30): Promise<FundCompany[] | null> {
+  const source = holdingsSourceFor(base);
+  if (!source) return null;
+  let entry = holdingsMemo.get(source);
+  if (!entry || Date.now() - entry.at > 3600_000) {
+    const list = fetchEtfHoldings(source).then((holdings) => {
+      const companies = new Map<string, FundCompany>();
+      for (const h of holdings) {
+        const name = companyName(h.name, h.symbol.replace("-", "."));
+        const existing = companies.get(name);
+        if (existing) existing.weightPct += h.weightPct;
+        else companies.set(name, { name, symbol: h.symbol.replace("-", "."), weightPct: h.weightPct });
+      }
+      return [...companies.values()].sort((a, b) => b.weightPct - a.weightPct);
+    });
+    entry = { at: Date.now(), list };
+    holdingsMemo.set(source, entry);
+    list.then((l) => l.length === 0 && holdingsMemo.delete(source)); // don't keep a failed lookup
+  }
+  return (await entry.list).slice(0, limit);
+}
+
 /**
  * News about an ETF's largest underlying companies, each tagged with its approximate weight,
  * or null if the ticker isn't a supported ETF. Finnhub's free news only covers US companies,
@@ -73,24 +121,13 @@ export async function getConstituentNews(
   from: string,
   to: string
 ): Promise<NewsArticle[] | null> {
-  const source = holdingsSourceFor(base);
-  if (!source) return null;
+  const all = await getFundCompanies(base, 1000);
+  if (!all) return null;
 
-  const holdings = await fetchEtfHoldings(source);
-
-  // Merge share classes (GOOGL + GOOG) into one company, keeping the higher-weight symbol.
-  const companies = new Map<string, { symbol: string; weightPct: number }>();
-  for (const h of holdings) {
-    const name = companyName(h.name);
-    const existing = companies.get(name);
-    if (existing) existing.weightPct += h.weightPct;
-    else companies.set(name, { symbol: h.symbol.replace("-", "."), weightPct: h.weightPct });
-  }
-
-  const top = [...companies.entries()]
-    .filter(([, c]) => /^[A-Z]{1,5}(\.[A-Z])?$/.test(c.symbol))
-    .sort((a, b) => b[1].weightPct - a[1].weightPct)
-    .slice(0, TOP_COMPANIES);
+  const top = all
+    .filter((c) => /^[A-Z]{1,5}(\.[A-Z])?$/.test(c.symbol))
+    .slice(0, TOP_COMPANIES)
+    .map((c) => [c.name, c] as const);
 
   // Finnhub's per-company feed includes stories that merely mention the company in passing,
   // so keep only headlines that name it — no story beats a misleading one.
