@@ -4,7 +4,8 @@ import { askChecked } from "@/lib/ai";
 import { getConstituentNews } from "@/lib/etf-constituents";
 import { ETF_CATALOG } from "@/lib/etf-catalog";
 import { dropSentencesWith } from "@/lib/figure-check";
-import { fetchCompanyNews, fetchCompanyResearch, fetchMarketNews, type CompanyResearch } from "@/lib/finnhub";
+import { fetchCompanyNews, fetchMarketNews, type CompanyResearch } from "@/lib/finnhub";
+import { getCompanyResearch } from "@/lib/research/research-cache";
 import type { NewsArticle } from "@/lib/market-data";
 import { exchangeFor } from "@/lib/market-hours";
 import { analyze, type Analysis } from "@/lib/technical/analysis";
@@ -104,7 +105,7 @@ function researchBlock(r: CompanyResearch | null): string {
 
 async function buildRead(display: string, av: string, raw: string): Promise<TickerRead | null> {
   const london = exchangeFor(raw)?.id === "LSE";
-  const [candleResult, research] = await Promise.all([getCandles(av), london ? Promise.resolve(null) : fetchCompanyResearch(display)]);
+  const [candleResult, research] = await Promise.all([getCandles(av), london ? Promise.resolve(null) : getCompanyResearch(display)]);
   const c: Candle[] | null = candleResult.candles && candleResult.candles.length >= 40 ? candleResult.candles : null;
   const a = c ? analyze(c) : null;
   const m = research?.metrics;

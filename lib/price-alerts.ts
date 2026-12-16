@@ -43,7 +43,7 @@ export async function checkPriceAlerts(admin: SupabaseClient): Promise<{ checked
         html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:520px;color:#0b1730;">
   <p style="font-size:18px;font-weight:700;margin:0 0 8px;">${a.ticker} closed ${a.direction} ${lvl}</p>
   <p style="font-size:14px;line-height:1.6;margin:0 0 16px;">The ${last.time} close was <strong>${price}</strong>, ${a.direction} your alert level of ${lvl}.${a.note ? ` Your note: ${String(a.note).replace(/[<>&]/g, "")}` : ""}</p>
-  <p style="margin:0 0 16px;"><a href="${appUrl}/charts?t=${encodeURIComponent(a.ticker)}" style="display:inline-block;background:#1e3a8a;color:#fff;font-size:14px;font-weight:600;text-decoration:none;padding:10px 20px;border-radius:999px;">Open the chart →</a></p>
+  <p style="margin:0 0 16px;"><a href="${appUrl}/dip-finder?t=${encodeURIComponent(a.ticker)}" style="display:inline-block;background:#1e3a8a;color:#fff;font-size:14px;font-weight:600;text-decoration:none;padding:10px 20px;border-radius:999px;">See the full check →</a></p>
   <p style="font-size:11px;color:#5b6b82;margin:0;">This alert has now been switched off. Prices are daily closes and may be delayed. This is not financial advice.</p>
 </div>`,
       });

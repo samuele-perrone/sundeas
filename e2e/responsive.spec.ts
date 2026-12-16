@@ -64,7 +64,7 @@ test.describe("public pages", () => {
   });
 
   test("signed-in pages send signed-out visitors to sign in", async ({ page }) => {
-    for (const path of ["/portfolio", "/settings", "/dashboard", "/charts"]) {
+    for (const path of ["/portfolio", "/settings", "/dashboard", "/charts", "/dip-finder"]) {
       await page.goto(path);
       await expect(page).toHaveURL(/\/login/);
     }

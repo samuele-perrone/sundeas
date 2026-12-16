@@ -47,9 +47,9 @@ export default function MarketMovers({ movers, chartLinks }: { movers: MarketMov
                 return chartLinks && c.ticker ? (
                   <Link
                     key={c.name}
-                    href={`/charts?t=${encodeURIComponent(c.ticker)}`}
+                    href={`/dip-finder?t=${encodeURIComponent(c.ticker)}`}
                     className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[var(--border)] px-2 text-sm hover:border-[var(--accent)]"
-                    title={`Check ${c.name} on the Charts page`}
+                    title={`Check ${c.name} in the Dip finder`}
                   >
                     {chip}
                     <span aria-hidden="true" className="text-[var(--accent)]">→</span>

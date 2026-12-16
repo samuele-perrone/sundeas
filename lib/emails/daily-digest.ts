@@ -302,6 +302,6 @@ function dipItemHtml(d: DipDigest["items"][number], index: number, appUrl: strin
             <p style="margin:0;font-size:13px;line-height:1.6;color:#5b6b82;">${d.explanation}</p>
             ${d.upside ? `<p style="margin:8px 0 0;font-size:13px;line-height:1.6;color:#0b1730;"><strong>Why it could rise:</strong> ${d.upside}</p>` : ""}
             ${d.risks ? `<p style="margin:6px 0 0;font-size:13px;line-height:1.6;color:#0b1730;"><strong>What could keep it falling:</strong> ${d.risks}</p>` : ""}
-            <p style="margin:8px 0 0;font-size:13px;"><a href="${appUrl}/charts?t=${encodeURIComponent(d.ticker)}" style="color:#1e3a8a;font-weight:600;">See the full check →</a></p>
+            <p style="margin:8px 0 0;font-size:13px;"><a href="${appUrl}/dip-finder?t=${encodeURIComponent(d.ticker)}" style="color:#1e3a8a;font-weight:600;">See the full check →</a></p>
           </div>`;
 }
