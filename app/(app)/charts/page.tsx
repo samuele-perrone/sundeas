@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import ChartView, { type ChartOverlay } from "@/app/components/charts/ChartView";
+import SimpleChart from "@/app/components/charts/SimpleChart";
 import { AlertForm, DeleteAlertButton } from "@/app/components/charts/AlertControls";
 import MarketHours from "@/app/components/MarketHours";
 import SuggestionDisclaimer from "@/app/components/SuggestionDisclaimer";
@@ -16,9 +17,9 @@ import { getCandles } from "@/lib/technical/candles";
 import type { Candle } from "@/lib/technical/indicators";
 import { chartSymbol } from "@/lib/technical/symbols";
 
-export const metadata = { title: "Charts" };
+export const metadata = { title: "Dip finder" };
 
-const MAX_SCAN = 8; // each uncached ticker costs one Alpha Vantage call (25/day on the free tier)
+const MAX_LIST = 8; // tickers offered as quick links
 const MIN_BARS = 40;
 
 const BIAS: Record<Direction, { label: string; className: string }> = {
@@ -74,14 +75,14 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
   if (typed) add(typed, "searched");
   for (const h of holdings ?? []) add(h.ticker, "holding");
   for (const x of ideas) add(x, "potential buy");
-  const list = [...universe.values()].slice(0, MAX_SCAN);
+  const list = [...universe.values()].slice(0, MAX_LIST);
   const selected = list.find((x) => x.display === (typed ?? "")) ?? list[0];
 
-  // Fetch sequentially (Alpha Vantage allows 1 request/second); cached for 12h after the first load.
+  // Only the selected ticker needs price history (cached 12h; Alpha Vantage free tier is 25 calls/day).
   const data = new Map<string, { candles: Candle[]; analysis: Analysis | null } | { error: string }>();
-  for (const x of list) {
-    const r = await getCandles(x.av);
-    data.set(x.display, r.candles ? { candles: r.candles, analysis: r.candles.length >= MIN_BARS ? analyze(r.candles) : null } : { error: r.error });
+  if (selected) {
+    const r = await getCandles(selected.av);
+    data.set(selected.display, r.candles ? { candles: r.candles, analysis: r.candles.length >= MIN_BARS ? analyze(r.candles) : null } : { error: r.error });
   }
 
   const sel = selected ? data.get(selected.display) : undefined;
@@ -115,19 +116,38 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
-      <div className="mb-6 flex flex-col gap-1">
-        <h1 className="text-2xl font-bold text-[var(--foreground)]">Charts</h1>
-        <p className="text-sm text-[var(--muted)]">
-          Find stocks that have dropped, then check whether there&apos;s confirmation (it&apos;s stopped falling, good
-          news, a growing business, analysts agree) before buying. Only visible to you while it&apos;s being tested.
+      <div className="mb-6 flex flex-col gap-2">
+        <h1 className="text-2xl font-bold text-[var(--foreground)]">Dip finder</h1>
+        <p className="text-[15px] leading-relaxed text-[var(--muted)]">
+          Stocks that have dropped a lot can be bargains, but only if there&apos;s a good reason to expect them to
+          recover. This page finds the big drops, then checks each one for you. Only visible to you while it&apos;s
+          being tested.
         </p>
+        <details className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-[15px] leading-relaxed text-[var(--foreground)]">
+          <summary className="cursor-pointer py-1 font-semibold">How this works (30-second version)</summary>
+          <ul className="mt-2 mb-2 flex list-disc flex-col gap-1.5 pl-5">
+            <li>
+              A <strong>dip</strong> is a stock trading well below (15% or more) its highest price of the past year.
+            </li>
+            <li>
+              Cheap isn&apos;t enough: a price that keeps falling can get much cheaper still (traders call it a
+              &ldquo;falling knife&rdquo;).
+            </li>
+            <li>
+              So before calling a dip worth buying, four things are checked: it has <strong>stopped falling</strong>, the{" "}
+              <strong>news is good</strong>, the company is <strong>still growing</strong> (selling more than a year ago),
+              and <strong>professional analysts</strong> recommend it.
+            </li>
+            <li>All four together is a good sign, not a guarantee. Nobody can know for sure where a price goes next.</li>
+          </ul>
+        </details>
       </div>
 
       {/* Dip finder */}
       <section aria-labelledby="dip-finder" className="mb-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="dip-finder" className="text-base font-semibold text-[var(--foreground)]">
-            Dip finder: big drops among well-known stocks
+            Today&apos;s biggest drops among well-known companies
           </h2>
           {lastScan && (
             <span className="text-xs text-[var(--muted)]">
@@ -137,33 +157,36 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
         </div>
         {dips.length === 0 ? (
           <p className="text-sm text-[var(--muted)]">
-            {lastScan ? "No stock on the list is 15% or more below its 52-week high today." : "The first scan runs at 07:30 UK time on the next weekday morning."}
+            {lastScan ? "No company on the list is 15% or more below its highest price of the past year today." : "The first scan runs at 07:30 UK time on the next weekday morning."}
           </p>
         ) : (
           <ul className="flex flex-col divide-y divide-[var(--border)]">
             {dips.map((d) => {
               const status =
                 d.preVerdict === "avoid"
-                  ? { text: "Still falling: making new lows", cls: "text-red-700 dark:text-red-400" }
+                  ? { text: "Still falling", cls: "bg-red-100 text-red-800 dark:bg-red-400/15 dark:text-red-300" }
                   : d.stillFalling
-                    ? { text: "Hasn't turned yet", cls: "text-amber-700 dark:text-amber-400" }
-                    : { text: "Starting to turn: check the news", cls: "text-emerald-700 dark:text-emerald-400" };
+                    ? { text: "Not recovering yet", cls: "bg-amber-100 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300" }
+                    : { text: "Starting to recover", cls: "bg-emerald-100 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-300" };
               return (
                 <li key={d.ticker}>
                   <Link
                     href={`/charts?t=${encodeURIComponent(d.ticker)}`}
                     className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3 hover:bg-[var(--background)]"
                   >
-                    <span className="min-w-[10rem]">
-                      <span className="font-bold text-[var(--foreground)]">{d.ticker}</span>{" "}
-                      <span className="text-sm text-[var(--muted)]">{d.name}</span>
+                    <span className="min-w-[11rem]">
+                      <span className="font-bold text-[var(--foreground)]">{d.name}</span>{" "}
+                      <span className="text-sm text-[var(--muted)]">{d.ticker}</span>
                     </span>
-                    <span className="text-sm font-semibold text-[var(--foreground)]">−{d.drawdownPct.toFixed(0)}% from high</span>
-                    <span className="text-sm text-[var(--muted)]">
-                      5 days {signed(d.return5d)} · today {signed(d.dayChangePct)}
-                      {d.revenueGrowthYoY != null && ` · revenue ${signed(d.revenueGrowthYoY, 0)} YoY`}
+                    <span className="text-sm text-[var(--foreground)]">
+                      <strong>{d.drawdownPct.toFixed(0)}% cheaper</strong> than its 1-year high
+                      {d.revenueGrowthYoY != null && (
+                        <span className="text-[var(--muted)]">
+                          {" "}· sales {d.revenueGrowthYoY >= 0 ? "up" : "down"} {Math.abs(d.revenueGrowthYoY).toFixed(0)}% on last year
+                        </span>
+                      )}
                     </span>
-                    <span className={`text-sm font-medium ${status.cls}`}>{status.text}</span>
+                    <span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${status.cls}`}>{status.text}</span>
                   </Link>
                 </li>
               );
@@ -174,6 +197,7 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
 
       {/* Ticker picker */}
       <div className="mb-6 flex flex-wrap items-center gap-2">
+        <span className="text-sm text-[var(--muted)]">Your stocks:</span>
         {list.map((x) => (
           <Link
             key={x.display}
@@ -185,22 +209,21 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
             }`}
           >
             {x.display}
-            <span className="text-xs font-normal text-[var(--muted)]">{x.source}</span>
           </Link>
         ))}
         <form action="/charts" className="flex items-center gap-2">
           <label htmlFor="ticker-search" className="sr-only">
-            Chart another ticker
+            Check any company by its ticker symbol
           </label>
           <input
             id="ticker-search"
             name="t"
-            placeholder="Any ticker, e.g. MU"
+            placeholder="Ticker, e.g. MU"
             pattern="[A-Za-z0-9.]{1,12}"
             className="h-9 w-40 rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 text-sm text-[var(--foreground)]"
           />
           <button type="submit" className="h-9 rounded-full bg-[var(--accent)] px-4 text-sm font-semibold text-white">
-            Chart
+            Check
           </button>
         </form>
       </div>
@@ -227,20 +250,29 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
             <TickerRead display={selected.display} av={selected.av} raw={selected.raw} />
           </Suspense>
 
-          {/* Chart */}
+          {/* Simple price chart */}
           <section aria-labelledby="chart-title" className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <h2 id="chart-title" className="text-lg font-bold text-[var(--foreground)]">
-                  {selected.display}
+                  {selected.display} price, last {Math.round(selCandles.length / 21)} months
                 </h2>
                 <span className="text-lg font-semibold text-[var(--foreground)]">{money(selAnalysis.lastClose)}</span>
-                <span className="text-xs text-[var(--muted)]">close {selAnalysis.lastTime}</span>
-                <span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${BIAS[selAnalysis.bias].className}`}>
-                  {BIAS[selAnalysis.bias].label}
-                </span>
+                <span className="text-xs text-[var(--muted)]">at the close on {new Date(selAnalysis.lastTime).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
               </div>
               <MarketHours ticker={selected.raw} />
+            </div>
+            <SimpleChart points={selCandles.map((c) => ({ time: c.time, close: c.close }))} highLabel="highest" />
+          </section>
+
+          <details className="mt-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+          <summary className="cursor-pointer py-1 text-base font-semibold text-[var(--foreground)]">
+            Advanced (for traders): full chart, patterns and backtest
+          </summary>
+          <div className="mt-4">
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${BIAS[selAnalysis.bias].className}`}>{BIAS[selAnalysis.bias].label}</span>
+              <span className="text-xs text-[var(--muted)]">rule-based chart reading</span>
             </div>
             <ChartView candles={selCandles} overlay={overlay} />
             <p className="mt-2 text-xs text-[var(--muted)]">
@@ -250,12 +282,7 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
               <span className="font-medium text-green-600">rising trendline / support</span> ·{" "}
               <span className="font-medium text-blue-500">your alerts</span>. Panels below: volume, then MACD.
             </p>
-          </section>
-
-          <details className="mt-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
-          <summary className="cursor-pointer py-1 text-base font-semibold text-[var(--foreground)]">
-            For chart readers: patterns and backtest
-          </summary>
+          </div>
           {/* What the chart is saying */}
           <section aria-labelledby="reading" className="mt-4">
             <h2 id="reading" className="mb-4 text-base font-semibold text-[var(--foreground)]">
@@ -365,8 +392,9 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
             <h2 id="alerts" className="text-base font-semibold text-[var(--foreground)]">
               Price alerts
             </h2>
-            <p className="mt-1 mb-4 text-xs text-[var(--muted)]">
-              Checked once a day against the latest close during the 08:00 UK sync, then emailed to you. Not live.
+            <p className="mt-1 mb-4 text-sm text-[var(--muted)]">
+              Get an email when the price goes above or below a number you choose. Checked once a day (at 08:00 UK
+              time) against the previous day&apos;s closing price.
             </p>
             <AlertForm
               ticker={selected.display}
@@ -392,42 +420,6 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
             )}
           </section>
         </>
-      )}
-
-      {/* Scanner */}
-      {list.length > 0 && (
-        <section aria-labelledby="scanner" className="mt-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
-          <h2 id="scanner" className="mb-4 text-base font-semibold text-[var(--foreground)]">
-            Scanner: setups across your list today
-          </h2>
-          <ul className="flex flex-col divide-y divide-[var(--border)]">
-            {list.map((x) => {
-              const d = data.get(x.display);
-              const a = d && "candles" in d ? d.analysis : null;
-              const c = d && "candles" in d ? d.candles : null;
-              const chg5 = c && c.length > 5 ? ((c[c.length - 1].close - c[c.length - 6].close) / c[c.length - 6].close) * 100 : null;
-              return (
-                <li key={x.display} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-3">
-                  <Link href={`/charts?t=${encodeURIComponent(x.display)}`} className="flex min-w-[8rem] items-center gap-2 py-1 font-bold text-[var(--foreground)] hover:text-[var(--accent)]">
-                    {a && <span aria-hidden="true" className={`h-2 w-2 rounded-full ${DOT[a.bias]}`} />}
-                    {x.display}
-                    <span className="text-xs font-normal text-[var(--muted)]">{x.source}</span>
-                  </Link>
-                  <span className="flex-1 text-sm text-[var(--muted)]">
-                    {a
-                      ? a.findings.filter((f) => f.direction !== "neutral").map((f) => f.label).join(" · ") || "No clear setup"
-                      : d && "error" in d
-                        ? "No data right now"
-                        : "Not enough history"}
-                  </span>
-                  <span className="text-sm text-[var(--foreground)]">
-                    {a ? money(a.lastClose) : "—"} <span className="text-xs text-[var(--muted)]">5d {signed(chg5)}</span>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
       )}
 
       <div className="mt-6">

@@ -56,7 +56,7 @@ export async function runDipScan(admin: SupabaseClient): Promise<{ scanned: numb
         price,
         dayChangePct: r.quote?.dayChangePct ?? null,
         high: m.high52w,
-        highLabel: "52-week high",
+        highLabel: "highest price in the past year",
         low: m.low52w,
         return5d: m.return5d,
         revenueGrowthYoY: m.revenueGrowthYoY,

@@ -121,7 +121,7 @@ async function buildRead(display: string, av: string, raw: string): Promise<Tick
     price,
     dayChangePct: research?.quote?.dayChangePct ?? (c && last > 0 ? ((c[last].close - c[last - 1].close) / c[last - 1].close) * 100 : null),
     high: useCandles ? Math.max(...c!.map((x) => x.high)) : m!.high52w!,
-    highLabel: useCandles ? `${c!.length}-day high` : "52-week high",
+    highLabel: useCandles ? `highest price in the last ${c!.length} trading days` : "highest price in the past year",
     low: useCandles ? Math.min(...c!.map((x) => x.low)) : m!.low52w!,
     return5d: m?.return5d ?? (c && last >= 5 ? ((c[last].close - c[last - 5].close) / c[last - 5].close) * 100 : null),
     revenueGrowthYoY: m?.revenueGrowthYoY ?? null,

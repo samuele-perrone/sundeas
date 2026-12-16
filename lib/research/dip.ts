@@ -61,7 +61,7 @@ export function dipCheck(i: DipInputs): DipResult {
     id: "dip",
     question: "Has the price dropped a lot?",
     status: isDip ? "pass" : "fail",
-    answer: `${isDip ? "Yes" : "Not really"}: ${p1(drawdownPct)} below its ${i.highLabel} of ${i.high.toFixed(2)}.`,
+    answer: `${isDip ? "Yes" : "Not really"}: it's ${p1(drawdownPct)} below its ${i.highLabel} (${i.high.toFixed(2)}).`,
   });
 
   const moves: string[] = [];
@@ -72,9 +72,9 @@ export function dipCheck(i: DipInputs): DipResult {
     question: "Has it stopped falling?",
     status: stopped ? "pass" : newLow || i.chartBrokeDown ? "fail" : "warn",
     answer: newLow
-      ? `No: it's at a new low (${i.highLabel.replace("high", "low")} ${i.low.toFixed(2)}), ${moves.join(", ")}.`
+      ? `No: it's at its ${i.highLabel.replace("high", "low")} and still dropping (${moves.join(", ")}).`
       : i.chartBrokeDown
-        ? `No: the chart shows it breaking down (below a support or trend line); ${moves.join(", ")}.`
+        ? `No: it just dropped below a price it had been bouncing back from (${moves.join(", ")}).`
         : stopped
           ? `Showing signs of turning: ${moves.join(", ")}${i.chartTurnedUp ? ", and the chart has turned up" : ""}.`
           : `Not yet clear: ${moves.join(", ") || "no recent move data"}.`,
@@ -99,14 +99,14 @@ export function dipCheck(i: DipInputs): DipResult {
   if (!i.isFund) {
     checks.push({
       id: "growing",
-      question: "Is the business still growing?",
+      question: "Is the company still growing?",
       status: i.revenueGrowthYoY == null ? "unknown" : i.revenueGrowthYoY > 0 ? "pass" : "fail",
       answer:
         i.revenueGrowthYoY == null
-          ? "No revenue figures available."
+          ? "No sales figures available."
           : i.revenueGrowthYoY > 0
-            ? `Yes: revenue up ${p1(i.revenueGrowthYoY)} on a year ago, so the drop isn't from a shrinking business.`
-            : `No: revenue down ${p1(i.revenueGrowthYoY)} on a year ago.`,
+            ? `Yes: it's selling ${p1(i.revenueGrowthYoY)} more than a year ago, so the price drop isn't because the business is shrinking.`
+            : `No: it's selling ${p1(i.revenueGrowthYoY)} less than a year ago.`,
     });
   }
 
@@ -115,22 +115,23 @@ export function dipCheck(i: DipInputs): DipResult {
     const buyShare = total ? i.analysts!.buy / total : null;
     const parts: string[] = [];
     if (buyShare != null) parts.push(`${i.analysts!.buy} of ${total} analysts rate it a buy`);
-    if (i.insiderMspr3m != null) parts.push(i.insiderMspr3m > 0 ? "insiders have been net buyers lately" : "insiders have been net sellers lately");
+    if (i.insiderMspr3m != null)
+      parts.push(i.insiderMspr3m > 0 ? "the company's own executives have been buying its shares lately" : "the company's own executives have been selling its shares lately");
     checks.push({
       id: "pros",
-      question: "Do the professionals agree?",
+      question: "Do professional analysts recommend it?",
       status: buyShare == null ? "unknown" : buyShare >= 0.6 ? "pass" : buyShare < 0.4 ? "fail" : "warn",
       answer: parts.join("; ") + ".",
     });
   }
 
   const redFlags: string[] = [];
-  if (newLow) redFlags.push("Making new lows: no sign yet of where the fall stops.");
-  if (i.chartBrokeDown) redFlags.push("The chart broke below a support or trend line.");
+  if (newLow) redFlags.push("Hitting new lows: no sign yet of where the fall stops.");
+  if (i.chartBrokeDown) redFlags.push("It just dropped below a price it had been bouncing back from, which often means more falls.");
   if (i.newsTone === "negative") redFlags.push("Recent news is mostly negative.");
-  if (i.revenueGrowthYoY != null && i.revenueGrowthYoY < 0) redFlags.push("Revenue is shrinking.");
+  if (i.revenueGrowthYoY != null && i.revenueGrowthYoY < 0) redFlags.push("Sales are shrinking.");
   if (i.earningsInDays != null && i.earningsInDays >= 0 && i.earningsInDays <= 7)
-    redFlags.push(`Earnings ${i.earningsInDays === 0 ? "today" : `in ${i.earningsInDays} day${i.earningsInDays > 1 ? "s" : ""}`}: results can swing the price sharply either way; many investors wait until after.`);
+    redFlags.push(`Quarterly results ${i.earningsInDays === 0 ? "today" : `in ${i.earningsInDays} day${i.earningsInDays > 1 ? "s" : ""}`}: these often move the price a lot, up or down; many investors wait until after.`);
 
   const good = (id: Check["id"]) => checks.find((c) => c.id === id)?.status === "pass";
   const missing = checks.filter((c) => c.id !== "dip" && c.status !== "pass").map((c) => c.question.replace("?", "").toLowerCase());
@@ -141,19 +142,19 @@ export function dipCheck(i: DipInputs): DipResult {
   if (!isDip) {
     verdict = "not-a-dip";
     title = "Not a dip";
-    explanation = `It's only ${p1(drawdownPct)} below its ${i.highLabel}, so this isn't a buy-the-dip situation.`;
+    explanation = `It's only ${p1(drawdownPct)} below its ${i.highLabel}, so it hasn't really dropped.`;
   } else if ((newLow || i.chartBrokeDown) && i.newsTone !== "positive") {
     verdict = "avoid";
-    title = "Falling knife: avoid for now";
-    explanation = `It's ${p1(drawdownPct)} below its high but still falling, with nothing yet confirming a turn. Prices like this can keep dropping; wait for it to stop making new lows and for good news.`;
+    title = "Avoid for now: still falling";
+    explanation = `It's ${p1(drawdownPct)} cheaper than its high, but it's still dropping with nothing yet pointing to a recovery. Cheap prices can keep getting cheaper (traders call this a "falling knife"); wait until it stops hitting new lows and there's good news.`;
   } else if (stopped && good("news") && (i.isFund || good("growing")) && i.newsTone != null) {
     verdict = "confirmed";
-    title = "Dip with confirmation";
-    explanation = `It's ${p1(drawdownPct)} below its high, it has started to turn, the news is good${i.isFund ? "" : " and the business is growing"}. That's the set-up you're looking for, though nothing makes a rise certain.`;
+    title = "Looks like a good dip";
+    explanation = `It's ${p1(drawdownPct)} cheaper than its high, it has started to recover, the news is good${i.isFund ? "" : " and the company is still growing"}. That's the set-up you're looking for, though nothing guarantees the price goes up.`;
   } else {
     verdict = "wait";
-    title = "Dip: wait for confirmation";
-    explanation = `It's ${p1(drawdownPct)} below its high, but it's still missing: ${missing.join(", ")}.`;
+    title = "Wait: not confirmed yet";
+    explanation = `It's ${p1(drawdownPct)} cheaper than its high, but these checks haven't passed yet: ${missing.join(", ")}.`;
   }
   return { verdict, title, explanation, drawdownPct, checks, redFlags };
 }

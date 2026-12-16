@@ -54,7 +54,10 @@ Home screen is `/dashboard` (holdings, "Potential buys to research", briefing, n
 
 Model `claude-opus-5-5` at effort `medium` (constants `MODEL` / `EFFORT`), three calls per portfolio per sync: briefing, per-holding signals, idea outlooks. All use structured outputs (`messages.parse` + Zod schemas), so never regex-parse JSON. Every reply goes through `askChecked()`: stat-like figures (%, £/$, decimals) must appear in the prompt's data (`lib/figure-check.ts`); offenders trigger one retry, then the sentences containing them are dropped. Refusals and `max_tokens` cut-offs throw (signals/outlooks failures don't block the briefing). SDK is 0.90.x — server-side refusal `fallbacks` need the 1.x SDK.
 
-### Charts page (`/charts`, superadmin-only)
+### Dip finder page (`/charts`, superadmin-only; nav label "Dip finder")
+
+**Audience: a software engineer with no finance background.** Keep everything in plain English (no "52-week", "support", "MACD" outside the Advanced section): what's shown up front is the dip list, the "Is X worth buying on this dip?" checklist and news, a one-line price chart (`SimpleChart`), and price alerts. The full trader's chart, patterns and backtest sit in a closed "Advanced (for traders)" section. Only the selected ticker's prices are fetched.
+
 
 The page is built around the user's approach: **buy a dip only with confirmation**. Top: **Dip finder** (`/api/dip-scan` cron, 07:30 UTC Tue–Sat, ~47 US stocks in `lib/research/dip-scan.ts` `UNIVERSE`, Finnhub quote/metrics/analysts only, stored in `dip_scans`). Then **"Is X worth buying on this dip?"** (`lib/research/read.ts`, cached per ticker per day): the verdict is the deterministic checklist in `lib/research/dip.ts` (dropped ≥15%? stopped falling? good news? business growing? pros agree? + red flags) → *Dip with confirmation / wait / falling knife / not a dip*; Opus only judges the news tone and explains, citing stories by id. Unit tests use real JPM/CRWV/MSTR numbers. The chart and technical detail below are for reference.
 

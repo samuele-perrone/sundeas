@@ -20,9 +20,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   if (!user) redirect("/login");
 
-  // Charts is a testing feature: only superadmins see the link (the page itself 404s for others).
+  // Dip finder (/charts) is a testing feature: only superadmins see the link (the page itself 404s for others).
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
-  const nav = profile?.role === "superadmin" ? [...NAV, { href: "/charts", label: "Charts" }] : NAV;
+  const nav = profile?.role === "superadmin" ? [...NAV, { href: "/charts", label: "Dip finder" }] : NAV;
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--background)]">

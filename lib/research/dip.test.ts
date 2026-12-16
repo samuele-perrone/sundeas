@@ -15,6 +15,7 @@ describe("dipCheck", () => {
     assert.equal(r.verdict, "wait");
     assert.equal(Math.round(r.drawdownPct), 20);
     assert.match(r.explanation, /stopped falling/);
+    assert.match(r.title, /Wait/);
   });
 
   it("CRWV: down 66%, bouncing 14% today, good news, revenue tripling -> confirmed", () => {
@@ -40,7 +41,7 @@ describe("dipCheck", () => {
 
   it("flags earnings within a week", () => {
     const r = dipCheck({ ...CRWV, earningsInDays: 1 });
-    assert.ok(r.redFlags.some((f) => /Earnings in 1 day/.test(f)));
+    assert.ok(r.redFlags.some((f) => /Quarterly results in 1 day/.test(f)));
   });
 
   it("good news can't rescue a chart breakdown into 'confirmed'", () => {
