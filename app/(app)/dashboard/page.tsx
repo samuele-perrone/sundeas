@@ -7,6 +7,8 @@ import SuggestionDisclaimer from "@/app/components/SuggestionDisclaimer";
 import { displayTicker } from "@/lib/t212";
 import MarketHours from "@/app/components/MarketHours";
 import BriefingItem from "@/app/components/BriefingItem";
+import MarketMovers from "@/app/components/MarketMovers";
+import type { MarketMover } from "@/lib/research/market-movers";
 import type { HoldingSignal, IdeaOutlook } from "@/lib/insights";
 
 export const metadata = { title: "Dashboard" };
@@ -15,6 +17,8 @@ export const metadata = { title: "Dashboard" };
 export default async function PortfolioPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
+  const { data: profile } = await supabase.from("profiles").select("role").eq("id", user!.id).maybeSingle();
+  const isSuperadmin = profile?.role === "superadmin"; // Charts links are superadmin-only while testing
 
   const { data: portfolios } = await supabase
     .from("portfolios")
@@ -58,6 +62,7 @@ export default async function PortfolioPage() {
     riskNote: string;
     suggestions?: { title: string; reason: string; exampleTicker?: string | null; exampleName?: string; outlook?: IdeaOutlook }[];
     holdingSignals?: HoldingSignal[];
+    marketMovers?: MarketMover[];
   } | null;
 
   // Match on the display form so "VWRP" (AI output) and "VWRPl" (T212 ticker) line up.
@@ -284,6 +289,22 @@ export default async function PortfolioPage() {
                 ))}
             </ol>
             <SuggestionDisclaimer />
+          </div>
+        </section>
+      )}
+
+      {/* Market movers: the day's biggest stories across the market (same list as the email) */}
+      {insight?.marketMovers && insight.marketMovers.length > 0 && (
+        <section aria-labelledby="market-movers" className="mt-8 flex flex-col gap-4">
+          <h2 id="market-movers" className="text-base font-semibold text-[var(--foreground)]">
+            Market movers: today&apos;s biggest stories
+          </h2>
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+            <MarketMovers movers={insight.marketMovers} chartLinks={isSuperadmin} />
+            <p className="mt-5 border-t border-[var(--border)] pt-3 text-xs text-[var(--muted)]">
+              Picked by AI from today&apos;s market news (CNBC, Reuters and the largest companies&apos; news feeds). Educational,
+              not financial advice.
+            </p>
           </div>
         </section>
       )}

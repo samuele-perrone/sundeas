@@ -5,6 +5,7 @@ import { dropSentencesWith } from "@/lib/figure-check";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { NewsArticle, PriceTrend } from "@/lib/market-data";
 import type { IdeaContext } from "@/lib/idea-context";
+import type { MarketMover } from "@/lib/research/market-movers";
 
 // Structured outputs: the API guarantees replies match these shapes (no regex-scraping JSON).
 const InsightSchema = z.object({
@@ -82,6 +83,7 @@ export interface PortfolioInsight {
     outlook?: IdeaOutlook;          // added by addIdeaOutlooks() from real news + price data
   }[];
   holdingSignals: HoldingSignal[]; // per-holding educational signal
+  marketMovers?: MarketMover[];     // the day's biggest stories market-wide (added by the sync)
 }
 
 const DAILY_FOCUS: Record<number, { label: string; instruction: string }> = {

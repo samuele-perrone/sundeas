@@ -89,10 +89,10 @@ export async function fetchPriceTrend(symbol: string): Promise<PriceTrend | null
   }
 }
 
-/** Latest general market headlines (free tier: ~100 items covering roughly the last day). */
-export async function fetchMarketNews(): Promise<NewsArticle[]> {
+/** Latest market headlines. "general" (CNBC/Reuters, ~100 items ≈ the last day) or "merger" (deals, stakes). */
+export async function fetchMarketNews(category: "general" | "merger" = "general"): Promise<NewsArticle[]> {
   try {
-    const data = await finnhubFetch<FinnhubNewsItem[]>("/news", { category: "general" });
+    const data = await finnhubFetch<FinnhubNewsItem[]>("/news", { category });
     return (data ?? [])
       .filter((item) => item.headline && item.url)
       .map((item) => ({
@@ -104,7 +104,7 @@ export async function fetchMarketNews(): Promise<NewsArticle[]> {
         publishedAt: new Date(item.datetime * 1000).toISOString(),
       }));
   } catch (err) {
-    console.error("Finnhub market news failed:", err);
+    console.error(`Finnhub ${category} news failed:`, err);
     return [];
   }
 }

@@ -84,6 +84,8 @@ export function dailyDigestEmail({
     )
     .join("");
 
+  const moverItems = (insight.marketMovers ?? []).map((m, i) => moverHtml(m, i + 1)).join("");
+
   return `<!DOCTYPE html>
 <html>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
@@ -133,6 +135,18 @@ export function dailyDigestEmail({
           <p style="margin:0 0 16px;font-size:12px;color:#5b6b82;">Market times in UK time, as of sending</p>
           ${holdingItems}
           <p style="margin:0;font-size:11px;color:#5b6b82;">Signals are educational, not personal recommendations. This is not financial advice. Past performance is not a guarantee of future results.</p>
+        </td></tr>
+
+        <!-- Spacer -->
+        <tr><td style="height:12px;"></td></tr>` : ""}
+
+        <!-- Market movers: the day's biggest stories across the market (same list as the dashboard) -->
+        ${moverItems ? `
+        <tr><td style="background:#fff;border:1px solid #e1e7f0;border-radius:16px;padding:24px 28px;">
+          <p style="margin:0 0 4px;font-size:11px;font-weight:700;color:#1e3a8a;text-transform:uppercase;letter-spacing:.08em;">Market movers: today's biggest stories</p>
+          <p style="margin:0 0 16px;font-size:12px;color:#5b6b82;">From across the market, including companies you don't own</p>
+          ${moverItems}
+          <p style="margin:0;font-size:11px;color:#5b6b82;">Picked by AI from today's market news. Educational, not financial advice.</p>
         </td></tr>
 
         <!-- Spacer -->
@@ -224,5 +238,30 @@ function briefingItemHtml(item: {
             <p style="margin:10px 0 0;font-size:13px;line-height:1.6;color:#0b1730;"><strong>Why it could rise:</strong> ${o.upside}</p>
             <p style="margin:6px 0 0;font-size:13px;line-height:1.6;color:#0b1730;"><strong>What could hold it back:</strong> ${o.risks}</p>
             <p style="margin:6px 0 0;font-size:12px;color:#5b6b82;">News tone: ${o.tone}${o.trend7d != null ? ` · 7 days ${pct(o.trend7d)}` : ""}${o.trend30d != null ? ` · 30 days ${pct(o.trend30d)}` : ""}</p>` : ""}
+          </div>`;
+}
+
+const MOVER_IMPACT: Record<string, { bg: string; color: string }> = {
+  positive: { bg: "#d1fae5", color: "#065f46" },
+  negative: { bg: "#fee2e2", color: "#991b1b" },
+  mixed: { bg: "#fef3c7", color: "#92400e" },
+};
+
+/** One "Market movers" story, same layout as app/components/MarketMovers.tsx on the dashboard. */
+function moverHtml(m: NonNullable<PortfolioInsight["marketMovers"]>[number], index: number) {
+  const when = new Date(m.publishedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
+  const chips = m.companies
+    .map((c) => {
+      const st = MOVER_IMPACT[c.impact] ?? MOVER_IMPACT.mixed;
+      return `<span style="display:inline-block;margin:0 6px 6px 0;padding:2px 8px;border-radius:6px;font-size:12px;border:1px solid #e1e7f0;"><span style="padding:1px 5px;border-radius:4px;font-size:10px;font-weight:700;background:${st.bg};color:${st.color};">${c.impact}</span> <strong style="color:#0b1730;">${c.ticker ?? c.name}</strong>${c.ticker ? ` <span style="color:#5b6b82;">${c.name}</span>` : ""}</span>`;
+    })
+    .join("");
+  return `
+          <div style="margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid #e1e7f0;">
+            <p style="margin:0 0 4px;font-size:15px;font-weight:700;color:#0b1730;">${index}. ${m.title}</p>
+            <p style="margin:0 0 8px;font-size:12px;color:#5b6b82;"><a href="${m.url}" style="color:#5b6b82;">${m.headline}</a> · ${m.source} · ${when}</p>
+            <p style="margin:0;font-size:13px;line-height:1.6;color:#0b1730;"><strong>Why it matters:</strong> ${m.whyItMatters}</p>
+            ${m.relevantToYou ? `<p style="margin:6px 0 0;font-size:13px;line-height:1.6;color:#0b1730;"><strong>Why it matters to you:</strong> ${m.relevantToYou}</p>` : ""}
+            ${chips ? `<div style="margin-top:8px;">${chips}</div>` : ""}
           </div>`;
 }

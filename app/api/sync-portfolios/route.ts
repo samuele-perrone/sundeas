@@ -5,6 +5,8 @@ import { addIdeaOutlooks, generateDailyInsight, saveInsight, type HoldingSummary
 import { createIdeaContextLoader } from "@/lib/idea-context";
 import { marketHoursLine } from "@/lib/market-hours";
 import { checkPriceAlerts } from "@/lib/price-alerts";
+import { gatherMoverCandidates, pickMarketMovers } from "@/lib/research/market-movers";
+import { exchangeFor } from "@/lib/market-hours";
 import { dailyDigestEmail } from "@/lib/emails/daily-digest";
 import { Resend } from "resend";
 import { NextRequest, NextResponse } from "next/server";
@@ -124,6 +126,13 @@ export async function GET(request: NextRequest) {
 
   // Step 4: generate + save an insight, and email the digest, per portfolio.
   const loadIdeaContext = createIdeaContextLoader(); // shared across portfolios: one fetch per ETF
+
+  // Market-wide news for "Market movers": fetched once, picked per portfolio (relevance differs).
+  const usHoldings = [...new Set((allHoldings ?? []).filter((h) => exchangeFor(h.ticker)?.id === "US").map((h) => tickerDisplay(h.ticker)))];
+  const moverCandidates = await gatherMoverCandidates(usHoldings).catch((err) => {
+    console.error("Market movers: fetching news failed:", err);
+    return [];
+  });
   let synced = 0;
   let errors = 0;
   const date = new Date().toLocaleDateString("en-GB", {
@@ -178,6 +187,13 @@ export async function GET(request: NextRequest) {
       const insight = await generateDailyInsight(
         holdingSummaries, totalValue, "GBP", todayDate, tickerNews, tickerTrend
       );
+      // The day's biggest stories market-wide (best effort; never blocks the digest).
+      try {
+        insight.marketMovers = await pickMarketMovers(moverCandidates, holdingSummaries, tickerNews);
+      } catch (err) {
+        console.error(`Market movers failed for portfolio ${portfolio.id}:`, err);
+      }
+
       // Real news + price trend behind each idea's example fund (best effort; never blocks the digest).
       try {
         insight.suggestions = await addIdeaOutlooks(insight.suggestions, loadIdeaContext);

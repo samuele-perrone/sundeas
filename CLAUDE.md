@@ -60,6 +60,10 @@ The page is built around the user's approach: **buy a dip only with confirmation
 
 TrendSpider-style chart reading, visible only to profiles with `role = 'superadmin'` (`lib/auth/superadmin.ts`; the page 404s and the nav link is hidden for everyone else). Daily candles from Alpha Vantage compact (~100 days, free tier) cached 12h via `unstable_cache` in `lib/technical/candles.ts` (failures are thrown, so never cached). Pure, unit-tested engine in `lib/technical/`: indicators (SMA/EMA/RSI/MACD), pivots, trendlines, support/resistance, volume profile + thin zone, patterns (inverse/H&S, double bottom/top, range, 20-day breakouts, MACD/MA crosses, RSI), and an event-study backtest (5/10/20-day forward returns vs baseline). Every finding carries a "what would prove it wrong". Chart: `lightweight-charts` v5 in `app/components/charts/ChartView.tsx`. Price alerts: `price_alerts` table (RLS, own rows), `/api/alerts`, checked against the latest close by the daily sync (`lib/price-alerts.ts`), emailed once then deactivated.
 
+### Market movers (`lib/research/market-movers.ts`)
+
+The daily briefing's market-wide stories, so the user hears about companies they don't hold (e.g. Apple–Micron). The sync gathers candidates once (Finnhub general + merger feeds, plus the last 2 days of the 8 mega caps' and US holdings' company feeds, deduped, newest 90), then Opus picks 5–8 per portfolio by number (no invented headlines/links) with why it matters, affected companies (+impact) and "why it matters to you". Stored on the insight as `marketMovers`; rendered by `app/components/MarketMovers.tsx` (dashboard; company chips link to `/charts` for superadmins) and `moverHtml()` in the email.
+
 ### Market data (`lib/market-data.ts`)
 
 Free tiers only: Finnhub = US company news; Alpha Vantage = daily prices (London as `.LON`, 1 req/s, 25/day). ETFs get news about their top 5 companies instead (`lib/etf-constituents.ts`): London ETFs map to a US twin fund (VWRP → VT, …) whose holdings come from Alpha Vantage `ETF_PROFILE`; each story is tagged "Company ≈X% of fund". To support another ETF, add it to `US_TWIN`.
