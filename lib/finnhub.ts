@@ -108,3 +108,101 @@ export async function fetchMarketNews(): Promise<NewsArticle[]> {
     return [];
   }
 }
+
+// ---- Company research (free tier, US listings; return null when unavailable) ----
+
+async function safe<T>(path: string, params: Record<string, string>): Promise<T | null> {
+  try {
+    return await finnhubFetch<T>(path, params);
+  } catch {
+    return null; // 403 for non-US / premium data, or a network error
+  }
+}
+
+export interface CompanyResearch {
+  profile: { name: string; industry: string; marketCapM: number | null; exchange: string } | null;
+  analysts: { period: string; strongBuy: number; buy: number; hold: number; sell: number; strongSell: number }[];
+  nextEarnings: { date: string; epsEstimate: number | null; revenueEstimate: number | null } | null;
+  lastEarnings: { period: string; actual: number | null; estimate: number | null; surprisePercent: number | null }[];
+  metrics: {
+    high52w: number | null;
+    high52wDate: string | null;
+    low52w: number | null;
+    peTTM: number | null;
+    beta: number | null;
+    revenueGrowthYoY: number | null;
+    epsGrowthYoY: number | null;
+    return5d: number | null;
+    return13w: number | null;
+  } | null;
+  quote: { price: number; dayChangePct: number | null } | null;
+  insiderMspr3m: number | null; // Finnhub monthly share purchase ratio, summed over the last 3 months (−100..100 each)
+}
+
+export async function fetchCompanyResearch(symbol: string): Promise<CompanyResearch> {
+  const today = new Date().toISOString().slice(0, 10);
+  const in120 = new Date(Date.now() + 120 * 864e5).toISOString().slice(0, 10);
+  const ago120 = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10);
+  const [profile, recs, cal, earnings, metric, insider, quote] = await Promise.all([
+    safe<{ name?: string; finnhubIndustry?: string; marketCapitalization?: number; exchange?: string }>("/stock/profile2", { symbol }),
+    safe<{ period: string; strongBuy: number; buy: number; hold: number; sell: number; strongSell: number }[]>("/stock/recommendation", { symbol }),
+    safe<{ earningsCalendar?: { date: string; epsEstimate: number | null; revenueEstimate: number | null }[] }>("/calendar/earnings", { symbol, from: today, to: in120 }),
+    safe<{ period: string; actual: number | null; estimate: number | null; surprisePercent: number | null }[]>("/stock/earnings", { symbol }),
+    safe<{ metric?: Record<string, number | null> }>("/stock/metric", { symbol, metric: "all" }),
+    safe<{ data?: { year: number; month: number; mspr: number }[] }>("/stock/insider-sentiment", { symbol, from: ago120, to: today }),
+    safe<{ c?: number; dp?: number | null }>("/quote", { symbol }),
+  ]);
+  const m = metric?.metric ?? null;
+  const upcoming = (cal?.earningsCalendar ?? []).filter((e) => e.date >= today).sort((a, b) => a.date.localeCompare(b.date));
+  const insiderRows = (insider?.data ?? []).slice(-3);
+  return {
+    profile: profile?.name
+      ? { name: profile.name, industry: profile.finnhubIndustry ?? "", marketCapM: profile.marketCapitalization ?? null, exchange: profile.exchange ?? "" }
+      : null,
+    analysts: (recs ?? []).slice(0, 3),
+    nextEarnings: upcoming[0] ? { date: upcoming[0].date, epsEstimate: upcoming[0].epsEstimate, revenueEstimate: upcoming[0].revenueEstimate } : null,
+    lastEarnings: (earnings ?? []).slice(0, 4),
+    metrics: m
+      ? {
+          high52w: m["52WeekHigh"] ?? null,
+          high52wDate: (m["52WeekHighDate"] as unknown as string) ?? null,
+          low52w: m["52WeekLow"] ?? null,
+          peTTM: m["peTTM"] ?? null,
+          beta: m["beta"] ?? null,
+          revenueGrowthYoY: m["revenueGrowthTTMYoy"] ?? null,
+          epsGrowthYoY: m["epsGrowthTTMYoy"] ?? null,
+          return5d: m["5DayPriceReturnDaily"] ?? null,
+          return13w: m["13WeekPriceReturnDaily"] ?? null,
+        }
+      : null,
+    quote: quote?.c ? { price: quote.c, dayChangePct: quote.dp ?? null } : null,
+    insiderMspr3m: insiderRows.length ? insiderRows.reduce((s, r) => s + r.mspr, 0) : null,
+  };
+}
+
+/** The 3 calls the daily dip scan needs (quote, key numbers, analysts), vs 7 for a full research fetch. */
+export async function fetchDipBasics(symbol: string): Promise<Pick<CompanyResearch, "quote" | "metrics" | "analysts">> {
+  const [quote, metric, recs] = await Promise.all([
+    safe<{ c?: number; dp?: number | null }>("/quote", { symbol }),
+    safe<{ metric?: Record<string, number | null> }>("/stock/metric", { symbol, metric: "all" }),
+    safe<CompanyResearch["analysts"]>("/stock/recommendation", { symbol }),
+  ]);
+  const m = metric?.metric ?? null;
+  return {
+    quote: quote?.c ? { price: quote.c, dayChangePct: quote.dp ?? null } : null,
+    analysts: (recs ?? []).slice(0, 1),
+    metrics: m
+      ? {
+          high52w: m["52WeekHigh"] ?? null,
+          high52wDate: (m["52WeekHighDate"] as unknown as string) ?? null,
+          low52w: m["52WeekLow"] ?? null,
+          peTTM: m["peTTM"] ?? null,
+          beta: m["beta"] ?? null,
+          revenueGrowthYoY: m["revenueGrowthTTMYoy"] ?? null,
+          epsGrowthYoY: m["epsGrowthTTMYoy"] ?? null,
+          return5d: m["5DayPriceReturnDaily"] ?? null,
+          return13w: m["13WeekPriceReturnDaily"] ?? null,
+        }
+      : null,
+  };
+}

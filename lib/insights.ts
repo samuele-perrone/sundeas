@@ -1,18 +1,10 @@
-import Anthropic from "@anthropic-ai/sdk";
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { ETF_CATALOG, baseTicker, catalogForPrompt } from "@/lib/etf-catalog";
-import { dropSentencesWith, unsourcedIn } from "@/lib/figure-check";
+import { askChecked } from "@/lib/ai";
+import { dropSentencesWith } from "@/lib/figure-check";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { NewsArticle, PriceTrend } from "@/lib/market-data";
 import type { IdeaContext } from "@/lib/idea-context";
-
-const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-
-// Claude Opus 5.5: thinking is always on (adaptive); effort controls depth, latency and cost.
-// Its default effort is "medium" — set explicitly so a default change can't shift behaviour.
-const MODEL = "claude-opus-5-5";
-const EFFORT = "medium" as const;
 
 // Structured outputs: the API guarantees replies match these shapes (no regex-scraping JSON).
 const InsightSchema = z.object({
@@ -39,50 +31,6 @@ const OutlooksSchema = z.object({
     z.object({ ticker: z.string(), tone: z.enum(["positive", "mixed", "negative"]), upside: z.string(), risks: z.string() })
   ),
 });
-
-/** One structured request. Throws on a refusal, a cut-off reply or an unparsable one. */
-async function ask<S extends z.ZodType>(schema: S, prompt: string, maxTokens: number, label: string): Promise<z.infer<S>> {
-  const res = await anthropic.messages.parse({
-    model: MODEL,
-    max_tokens: maxTokens, // covers thinking + reply
-    output_config: { effort: EFFORT, format: zodOutputFormat(schema) },
-    messages: [{ role: "user", content: prompt }],
-  });
-  if (res.stop_reason === "refusal") {
-    throw new Error(`${label}: Claude declined (${res.stop_details?.category ?? "no category"})`);
-  }
-  if (res.stop_reason === "max_tokens") throw new Error(`${label}: reply cut off at max_tokens=${maxTokens}`);
-  if (!res.parsed_output) throw new Error(`${label}: no parsable output`);
-  return res.parsed_output as z.infer<S>;
-}
-
-/**
- * ask() plus the figure check: any percentage/amount/decimal in the reply must appear in the
- * prompt's data. One retry naming the offenders; whatever is still unsourced is returned so the
- * caller can drop those sentences.
- */
-async function askChecked<S extends z.ZodType>(
-  schema: S,
-  prompt: string,
-  maxTokens: number,
-  label: string,
-  texts: (v: z.infer<S>) => string[]
-): Promise<{ value: z.infer<S>; unsourced: string[] }> {
-  let value = await ask(schema, prompt, maxTokens, label);
-  let unsourced = unsourcedIn(texts(value), prompt);
-  if (unsourced.length > 0) {
-    console.warn(`${label}: figures not in the data (${unsourced.join(", ")}); retrying once`);
-    value = await ask(
-      schema,
-      `${prompt}\n\nA previous draft used these figures, which are NOT in the data above: ${unsourced.join(", ")}. Write it again without them; describe direction or size in words instead.`,
-      maxTokens,
-      label
-    );
-    unsourced = unsourcedIn(texts(value), prompt);
-    if (unsourced.length > 0) console.warn(`${label}: still unsourced after retry (${unsourced.join(", ")}); dropping those sentences`);
-  }
-  return { value, unsourced };
-}
 
 export interface HoldingSummary {
   ticker: string;

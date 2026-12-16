@@ -1,9 +1,14 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import ChartView, { type ChartOverlay } from "@/app/components/charts/ChartView";
 import { AlertForm, DeleteAlertButton } from "@/app/components/charts/AlertControls";
 import MarketHours from "@/app/components/MarketHours";
 import SuggestionDisclaimer from "@/app/components/SuggestionDisclaimer";
+import TickerRead, { TickerReadSkeleton } from "@/app/components/charts/TickerRead";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { DIP_THRESHOLD } from "@/lib/research/dip";
+import type { DipScanRow } from "@/lib/research/dip-scan";
 import { getSuperadmin } from "@/lib/auth/superadmin";
 import { analyze, type Analysis, type Direction } from "@/lib/technical/analysis";
 import { backtest, HORIZONS } from "@/lib/technical/backtest";
@@ -45,6 +50,18 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
       : Promise.resolve({ data: null }),
     supabase.from("price_alerts").select("*").order("created_at", { ascending: false }),
   ]);
+  // Latest dip-finder results (written daily by /api/dip-scan; read with the service role after the superadmin check).
+  const admin2 = createAdminClient();
+  const { data: lastScan } = await admin2.from("dip_scans").select("scanned_on").order("scanned_on", { ascending: false }).limit(1).maybeSingle();
+  const { data: scanRows } = lastScan
+    ? await admin2.from("dip_scans").select("data").eq("scanned_on", lastScan.scanned_on)
+    : { data: [] as { data: DipScanRow }[] };
+  const rank = (r: DipScanRow) => (r.preVerdict === "avoid" ? 2 : r.stillFalling ? 1 : 0);
+  const dips = ((scanRows ?? []).map((r) => r.data as DipScanRow))
+    .filter((r) => r.drawdownPct >= DIP_THRESHOLD)
+    .sort((a, b) => rank(a) - rank(b) || b.drawdownPct - a.drawdownPct)
+    .slice(0, 12);
+
   const ideas = ((latest?.market_context as { suggestions?: { exampleTicker?: string | null }[] } | null)?.suggestions ?? [])
     .map((s) => s.exampleTicker)
     .filter((x): x is string => !!x);
@@ -101,11 +118,59 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
       <div className="mb-6 flex flex-col gap-1">
         <h1 className="text-2xl font-bold text-[var(--foreground)]">Charts</h1>
         <p className="text-sm text-[var(--muted)]">
-          Automatic chart reading for your holdings and potential buys: trendlines, support and resistance, patterns,
-          a backtest and price alerts. Daily prices, last ~100 trading days (free data tier). Only visible to you while
-          it&apos;s being tested.
+          Find stocks that have dropped, then check whether there&apos;s confirmation (it&apos;s stopped falling, good
+          news, a growing business, analysts agree) before buying. Only visible to you while it&apos;s being tested.
         </p>
       </div>
+
+      {/* Dip finder */}
+      <section aria-labelledby="dip-finder" className="mb-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="dip-finder" className="text-base font-semibold text-[var(--foreground)]">
+            Dip finder: big drops among well-known stocks
+          </h2>
+          {lastScan && (
+            <span className="text-xs text-[var(--muted)]">
+              Scanned {new Date(lastScan.scanned_on).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })} · tap one to check it
+            </span>
+          )}
+        </div>
+        {dips.length === 0 ? (
+          <p className="text-sm text-[var(--muted)]">
+            {lastScan ? "No stock on the list is 15% or more below its 52-week high today." : "The first scan runs at 07:30 UK time on the next weekday morning."}
+          </p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-[var(--border)]">
+            {dips.map((d) => {
+              const status =
+                d.preVerdict === "avoid"
+                  ? { text: "Still falling: making new lows", cls: "text-red-700 dark:text-red-400" }
+                  : d.stillFalling
+                    ? { text: "Hasn't turned yet", cls: "text-amber-700 dark:text-amber-400" }
+                    : { text: "Starting to turn: check the news", cls: "text-emerald-700 dark:text-emerald-400" };
+              return (
+                <li key={d.ticker}>
+                  <Link
+                    href={`/charts?t=${encodeURIComponent(d.ticker)}`}
+                    className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3 hover:bg-[var(--background)]"
+                  >
+                    <span className="min-w-[10rem]">
+                      <span className="font-bold text-[var(--foreground)]">{d.ticker}</span>{" "}
+                      <span className="text-sm text-[var(--muted)]">{d.name}</span>
+                    </span>
+                    <span className="text-sm font-semibold text-[var(--foreground)]">−{d.drawdownPct.toFixed(0)}% from high</span>
+                    <span className="text-sm text-[var(--muted)]">
+                      5 days {signed(d.return5d)} · today {signed(d.dayChangePct)}
+                      {d.revenueGrowthYoY != null && ` · revenue ${signed(d.revenueGrowthYoY, 0)} YoY`}
+                    </span>
+                    <span className={`text-sm font-medium ${status.cls}`}>{status.text}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
 
       {/* Ticker picker */}
       <div className="mb-6 flex flex-wrap items-center gap-2">
@@ -157,6 +222,11 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
 
       {selected && selCandles && selAnalysis && overlay && (
         <>
+          {/* Is it worth buying on this dip? (news-led check, streams in) */}
+          <Suspense key={selected.display} fallback={<TickerReadSkeleton display={selected.display} />}>
+            <TickerRead display={selected.display} av={selected.av} raw={selected.raw} />
+          </Suspense>
+
           {/* Chart */}
           <section aria-labelledby="chart-title" className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
@@ -182,8 +252,12 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
             </p>
           </section>
 
+          <details className="mt-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+          <summary className="cursor-pointer py-1 text-base font-semibold text-[var(--foreground)]">
+            For chart readers: patterns and backtest
+          </summary>
           {/* What the chart is saying */}
-          <section aria-labelledby="reading" className="mt-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+          <section aria-labelledby="reading" className="mt-4">
             <h2 id="reading" className="mb-4 text-base font-semibold text-[var(--foreground)]">
               What the chart is saying
             </h2>
@@ -217,7 +291,7 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
 
           {/* Backtest */}
           {bt && (
-            <section aria-labelledby="backtest" className="mt-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+            <section aria-labelledby="backtest" className="mt-6 border-t border-[var(--border)] pt-5">
               <h2 id="backtest" className="text-base font-semibold text-[var(--foreground)]">
                 Backtest: what happened after each signal on {selected.display}
               </h2>
@@ -283,6 +357,8 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
               </div>
             </section>
           )}
+
+          </details>
 
           {/* Alerts */}
           <section aria-labelledby="alerts" className="mt-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
