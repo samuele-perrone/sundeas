@@ -44,6 +44,8 @@ export async function GET(request: NextRequest) {
   }
 
   const admin = createAdminClient();
+  // ?email=0: a test run that saves everything but sends no digest emails (cron calls never pass it).
+  const sendEmails = request.nextUrl.searchParams.get("email") !== "0";
 
   // Every portfolio — both Trading 212-connected and manual (manual holdings are already in the DB).
   const { data: portfolios } = await admin
@@ -190,8 +192,10 @@ export async function GET(request: NextRequest) {
       // The day's biggest stories market-wide (best effort; never blocks the digest).
       try {
         insight.marketMovers = await pickMarketMovers(moverCandidates, holdingSummaries, tickerNews);
+        if (!insight.marketMovers.length) insight.debug = { ...insight.debug, marketMovers: `empty (${moverCandidates.length} candidates)` };
       } catch (err) {
         console.error(`Market movers failed for portfolio ${portfolio.id}:`, err);
+        insight.debug = { ...insight.debug, marketMovers: String(err).slice(0, 500) };
       }
 
       // Real news + price trend behind each idea's example fund (best effort; never blocks the digest).
@@ -204,7 +208,7 @@ export async function GET(request: NextRequest) {
 
       const { data: { user: authUser } } = await admin.auth.admin.getUserById(portfolio.user_id);
       const userEmail = authUser?.email;
-      if (userEmail) {
+      if (userEmail && sendEmails) {
         const dayFocus = FOCUS_LABELS[new Date().getDay()];
         await resend.emails.send({
           from: FROM,

@@ -84,6 +84,7 @@ export interface PortfolioInsight {
   }[];
   holdingSignals: HoldingSignal[]; // per-holding educational signal
   marketMovers?: MarketMover[];     // the day's biggest stories market-wide (added by the sync)
+  debug?: Record<string, string>;   // why an optional section is missing (not shown to users)
 }
 
 const DAILY_FOCUS: Record<number, { label: string; instruction: string }> = {
