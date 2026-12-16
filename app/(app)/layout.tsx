@@ -20,6 +20,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   if (!user) redirect("/login");
 
+  // Charts is a testing feature: only superadmins see the link (the page itself 404s for others).
+  const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
+  const nav = profile?.role === "superadmin" ? [...NAV, { href: "/charts", label: "Charts" }] : NAV;
+
   return (
     <div className="flex min-h-screen flex-col bg-[var(--background)]">
       <header className="sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur-sm">
@@ -29,7 +33,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </Link>
 
           <nav aria-label="Main" className="order-last -mx-3 flex w-full items-center gap-1 sm:order-none sm:mx-0 sm:w-auto sm:flex-1">
-            {NAV.map(({ href, label }) => (
+            {nav.map(({ href, label }) => (
               <Link
                 key={href}
                 href={href}

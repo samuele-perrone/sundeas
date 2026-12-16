@@ -4,6 +4,7 @@ import { getMarketData, type NewsArticle, type PriceTrend } from "@/lib/market-d
 import { addIdeaOutlooks, generateDailyInsight, saveInsight, type HoldingSummary } from "@/lib/insights";
 import { createIdeaContextLoader } from "@/lib/idea-context";
 import { marketHoursLine } from "@/lib/market-hours";
+import { checkPriceAlerts } from "@/lib/price-alerts";
 import { dailyDigestEmail } from "@/lib/emails/daily-digest";
 import { Resend } from "resend";
 import { NextRequest, NextResponse } from "next/server";
@@ -47,7 +48,10 @@ export async function GET(request: NextRequest) {
     .from("portfolios")
     .select("id, name, user_id, source, t212_api_key, t212_api_secret");
 
-  if (!portfolios?.length) return NextResponse.json({ ok: true, synced: 0 });
+  if (!portfolios?.length) {
+    const alerts = await checkPriceAlerts(admin).catch((err) => (console.error("Price alerts failed:", err), null));
+    return NextResponse.json({ ok: true, synced: 0, alerts });
+  }
 
   // Step 1: pull fresh holdings + cash for every Trading 212-connected portfolio.
   for (const portfolio of portfolios) {
@@ -210,5 +214,8 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  return NextResponse.json({ ok: true, synced, errors, tickers: distinctTickers.length });
+  // Step 5: price alerts from the Charts page (never blocks the digests above).
+  const alerts = await checkPriceAlerts(admin).catch((err) => (console.error("Price alerts failed:", err), null));
+
+  return NextResponse.json({ ok: true, synced, errors, tickers: distinctTickers.length, alerts });
 }

@@ -12,11 +12,11 @@ async function throttle() {
 }
 
 async function avFetch<T>(params: Record<string, string>, retry = true): Promise<T> {
-  await throttle();
   const url = new URL(BASE);
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
   url.searchParams.set("apikey", process.env.ALPHA_VANTAGE_API_KEY!);
 
+  await throttle();
   const res = await fetch(url.toString(), { next: { revalidate: 0 } });
   if (!res.ok) {
     throw new Error(`Alpha Vantage ${res.status}: ${await res.text()}`);
@@ -132,4 +132,31 @@ export async function fetchPriceTrend(symbol: string): Promise<PriceTrend | null
     console.error(`Alpha Vantage trend failed for ${symbol}:`, err);
     return null;
   }
+}
+
+/**
+ * Daily OHLCV, oldest first: the last ~100 trading days (the free tier's "compact" size).
+ * Throws when there's no price data (unknown symbol, rate limit, daily quota) so callers that
+ * cache the result (lib/technical/candles.ts) never cache a failure.
+ */
+export async function fetchDailyCandles(symbol: string): Promise<import("./technical/indicators").Candle[]> {
+  const data = await avFetch<{
+    "Time Series (Daily)"?: Record<string, Record<string, string>>;
+    Information?: string;
+    Note?: string;
+    "Error Message"?: string;
+  }>({ function: "TIME_SERIES_DAILY", symbol: symbol.replace(/\.L$/, ".LON") });
+  const series = data["Time Series (Daily)"];
+  if (!series) throw new Error((data.Information ?? data.Note ?? data["Error Message"] ?? "No price data").slice(0, 200));
+  return Object.entries(series)
+    .map(([time, v]) => ({
+      time,
+      open: Number(v["1. open"]),
+      high: Number(v["2. high"]),
+      low: Number(v["3. low"]),
+      close: Number(v["4. close"]),
+      volume: Number(v["5. volume"]),
+    }))
+    .filter((c) => Number.isFinite(c.close))
+    .sort((a, b) => a.time.localeCompare(b.time));
 }

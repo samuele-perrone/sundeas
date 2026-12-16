@@ -161,3 +161,30 @@ create policy "Users can read own insights" on insights for select
   using (portfolio_id in (select id from portfolios where user_id = auth.uid()));
 create policy "Service role can insert insights" on insights for insert
   with check (true);  -- restricted to service role via RLS bypass in edge function
+
+-- ============================================================
+-- Price alerts (Charts page, superadmin-only for now)
+-- Emailed by the daily sync when the latest close crosses the level.
+-- ============================================================
+
+create table if not exists price_alerts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users on delete cascade,
+  ticker text not null,                 -- as shown on the Charts page, e.g. "VWRP", "MU"
+  av_symbol text not null,              -- Alpha Vantage symbol, e.g. "VWRP.LON", "MU"
+  direction text not null check (direction in ('above', 'below')),
+  level numeric not null check (level > 0),
+  note text,
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  triggered_at timestamptz,
+  triggered_price numeric
+);
+
+create index if not exists price_alerts_active_idx on price_alerts (active) where active;
+
+alter table price_alerts enable row level security;
+create policy "Users read own alerts" on price_alerts for select using (auth.uid() = user_id);
+create policy "Users create own alerts" on price_alerts for insert with check (auth.uid() = user_id);
+create policy "Users update own alerts" on price_alerts for update using (auth.uid() = user_id);
+create policy "Users delete own alerts" on price_alerts for delete using (auth.uid() = user_id);

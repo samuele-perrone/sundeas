@@ -54,6 +54,10 @@ Home screen is `/dashboard` (holdings, "Potential buys to research", briefing, n
 
 Model `claude-opus-5-5` at effort `medium` (constants `MODEL` / `EFFORT`), three calls per portfolio per sync: briefing, per-holding signals, idea outlooks. All use structured outputs (`messages.parse` + Zod schemas), so never regex-parse JSON. Every reply goes through `askChecked()`: stat-like figures (%, £/$, decimals) must appear in the prompt's data (`lib/figure-check.ts`); offenders trigger one retry, then the sentences containing them are dropped. Refusals and `max_tokens` cut-offs throw (signals/outlooks failures don't block the briefing). SDK is 0.90.x — server-side refusal `fallbacks` need the 1.x SDK.
 
+### Charts page (`/charts`, superadmin-only)
+
+TrendSpider-style chart reading, visible only to profiles with `role = 'superadmin'` (`lib/auth/superadmin.ts`; the page 404s and the nav link is hidden for everyone else). Daily candles from Alpha Vantage compact (~100 days, free tier) cached 12h via `unstable_cache` in `lib/technical/candles.ts` (failures are thrown, so never cached). Pure, unit-tested engine in `lib/technical/`: indicators (SMA/EMA/RSI/MACD), pivots, trendlines, support/resistance, volume profile + thin zone, patterns (inverse/H&S, double bottom/top, range, 20-day breakouts, MACD/MA crosses, RSI), and an event-study backtest (5/10/20-day forward returns vs baseline). Every finding carries a "what would prove it wrong". Chart: `lightweight-charts` v5 in `app/components/charts/ChartView.tsx`. Price alerts: `price_alerts` table (RLS, own rows), `/api/alerts`, checked against the latest close by the daily sync (`lib/price-alerts.ts`), emailed once then deactivated.
+
 ### Market data (`lib/market-data.ts`)
 
 Free tiers only: Finnhub = US company news; Alpha Vantage = daily prices (London as `.LON`, 1 req/s, 25/day). ETFs get news about their top 5 companies instead (`lib/etf-constituents.ts`): London ETFs map to a US twin fund (VWRP → VT, …) whose holdings come from Alpha Vantage `ETF_PROFILE`; each story is tagged "Company ≈X% of fund". To support another ETF, add it to `US_TWIN`.
