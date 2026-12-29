@@ -90,6 +90,8 @@ Free tiers only: Finnhub = US company news; Alpha Vantage = daily prices (London
 
 **Telegram alerts** (`lib/research/dip-watch.ts`; pure rules in `dip-alerts.ts`; `lib/telegram.ts`): a message goes out only when a company *becomes* both-Buy or both-Sell; the same verdict isn't repeated within 3 days unless the opposite was sent in between. Silent 22:00–08:00 UK. State in `dip_alert_state`, saved only after a successful send so failures retry. It updates the latest `dip_scans` rows in place, so the page matches the message. Opus only reads companies with a new headline (`newsKey`) and a non-neutral trend. Does nothing until both Telegram env vars are set.
 
+**Telegram replies** (`/api/telegram` webhook, `lib/research/telegram-reply.ts`): answers posts in the `TELEGRAM_CHAT_ID` chat only. `dips`, `buys`, `help` need no AI; anything else is one Opus call over the stored scan plus fresh headlines for the companies mentioned. Requests are authenticated by a header derived from the bot token. After changing the bot token, run `npx tsx --env-file=.env.local scripts/telegram-webhook.ts` again.
+
 Vercel Schedules, not legacy `crons` (UTC only, so times would shift in summer). Run one now: `npx vercel@latest schedules invoke <name>`.
 
 Secured with `Authorization: Bearer $CRON_SECRET` via `isCronRequest()` (`lib/auth/cron.ts`). `/api/sync-portfolios?email=0` runs without sending emails. Email HTML: everything passes through `escapeDeep()`; Resend returns errors instead of throwing, so check `error`.
