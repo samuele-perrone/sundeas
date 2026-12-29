@@ -3,7 +3,7 @@ import { isCronRequest } from "@/lib/auth/cron";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { runDipSignals } from "@/lib/research/dip-signals";
 
-// Cron (vercel.json): news signal for each of today's dips, after the 07:30 price scan.
+// Cron (vercel.json): news signal for each of today's dips, after the 06:00 (UK) price scan.
 export const maxDuration = 300;
 
 export async function GET(request: NextRequest) {

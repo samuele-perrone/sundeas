@@ -53,6 +53,7 @@ export function combine(news: Signal | null, trend: Signal): { overall: Overall;
   if (news == null) return { overall: "pending", label: "News not checked yet" };
   if (news === "buy" && trend === "buy") return { overall: "both-buy", label: "Both say buy: worth a closer look" };
   if (news === "sell" && trend === "sell") return { overall: "both-sell", label: "Both say sell: avoid for now" };
+  if (news === "neutral" && trend === "neutral") return { overall: "mixed", label: "No clear signal: wait" };
   return { overall: "mixed", label: "Mixed signals: wait" };
 }
 

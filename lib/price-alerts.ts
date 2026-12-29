@@ -21,7 +21,7 @@ export async function checkPriceAlerts(admin: SupabaseClient): Promise<{ checked
 
   for (const a of alerts) {
     if (!latest.has(a.av_symbol)) {
-      // Not the page's 12h cache: that can still hold the previous day's close at 08:00.
+      // Not the page's 12h cache: that can still hold the previous day's close at 7am.
       const candles = await fetchDailyCandles(a.av_symbol).catch((err) => {
         console.warn(`Price alerts: no data for ${a.av_symbol}:`, err);
         return null;

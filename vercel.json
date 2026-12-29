@@ -1,16 +1,23 @@
 {
-  "crons": [
-    {
-      "path": "/api/sync-portfolios",
-      "schedule": "0 8 * * *"
-    },
-    {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "dip-scan": {
+      "schedule": "0 6 * * 2-6",
+      "timezone": "Europe/London",
       "path": "/api/dip-scan",
-      "schedule": "30 7 * * 2-6"
+      "requestMethod": "GET"
     },
-    {
+    "dip-signals": {
+      "schedule": "30 6 * * *",
+      "timezone": "Europe/London",
       "path": "/api/dip-signals",
-      "schedule": "45 7 * * 2-6"
+      "requestMethod": "GET"
+    },
+    "daily-briefing": {
+      "schedule": "0 7 * * *",
+      "timezone": "Europe/London",
+      "path": "/api/sync-portfolios",
+      "requestMethod": "GET"
     }
-  ]
+  }
 }

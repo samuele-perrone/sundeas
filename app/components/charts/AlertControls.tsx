@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-/** Create a price alert for the ticker on screen. Checked against each day's close by the 08:00 sync. */
+/** Create a price alert for the ticker on screen. Checked against each day's close by the 7am sync. */
 export function AlertForm({ ticker, avSymbol, suggestedLevel }: { ticker: string; avSymbol: string; suggestedLevel: number }) {
   const router = useRouter();
   const [direction, setDirection] = useState<"above" | "below">("above");

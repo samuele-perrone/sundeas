@@ -15,7 +15,7 @@ export const UNIVERSE: Record<string, string> = {
   ORCL: "Oracle", CRM: "Salesforce", ADBE: "Adobe", NFLX: "Netflix", PLTR: "Palantir", CRWV: "CoreWeave",
   SNOW: "Snowflake", SHOP: "Shopify", UBER: "Uber", COIN: "Coinbase", MSTR: "Strategy", PYPL: "PayPal",
   JPM: "JPMorgan", GS: "Goldman Sachs", BAC: "Bank of America", V: "Visa", MA: "Mastercard",
-  LLY: "Eli Lilly", UNH: "UnitedHealth", PFE: "Pfizer", NVO: "Novo Nordisk", JNJ: "Johnson & Johnson",
+  LLY: "Eli Lilly", UNH: "UnitedHealth", PFE: "Pfizer", JNJ: "Johnson & Johnson",
   XOM: "Exxon Mobil", CVX: "Chevron", BA: "Boeing", CAT: "Caterpillar", DIS: "Disney", NKE: "Nike",
   SBUX: "Starbucks", WMT: "Walmart", COST: "Costco", KO: "Coca-Cola", MCD: "McDonald's", HD: "Home Depot",
   ANT: "Anthropic",
@@ -36,7 +36,7 @@ export interface DipScanRow {
   stillFalling: boolean;
   trend?: Signal; // price-trend signal (rules)
   trendReason?: string;
-  newsSignal?: Signal; // news signal, added by /api/dip-signals at 07:45
+  newsSignal?: Signal; // news signal, added by /api/dip-signals at 06:30
   newsReason?: string;
 }
 

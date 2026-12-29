@@ -151,12 +151,14 @@ export function dailyDigestEmail(input: DigestInput) {
         <tr><td style="height:12px;"></td></tr>` : ""}
 
         <!-- Dip finder (superadmins while testing): this morning's best-looking dips, checked -->
-        ${dips && (dips.items.length || dips.stillFalling.length) ? `
+        ${dips?.list.length ? `
         <tr><td style="background:#fff;border:1px solid #e1e7f0;border-radius:16px;padding:24px 28px;">
-          <p style="margin:0 0 4px;font-size:11px;font-weight:700;color:#1e3a8a;text-transform:uppercase;letter-spacing:.08em;">Dip finder: big drops worth a look</p>
-          <p style="margin:0 0 16px;font-size:12px;color:#5b6b82;">Two signals per company: <strong>News</strong> and <strong>Price trend</strong>. Both Buy = worth a closer look · mixed = wait · both Sell = avoid.</p>
+          <p style="margin:0 0 4px;font-size:11px;font-weight:700;color:#1e3a8a;text-transform:uppercase;letter-spacing:.08em;">Today's dips (${dips.list.length})</p>
+          <p style="margin:0 0 10px;font-size:12px;color:#5b6b82;">Prices as of ${new Date(dips.scannedOn).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}. Well-known US companies 15% or more below their 1-year high.</p>
+          <p style="margin:0 0 6px;padding:10px 12px;border-radius:8px;background:#f6f8fb;font-size:12px;line-height:1.6;color:#5b6b82;">Each company gets two signals: <strong style="color:#0b1730;">News</strong> and <strong style="color:#0b1730;">Price trend</strong>. <strong style="color:#065f46;">Both Buy</strong> = worth a closer look · <strong style="color:#92400e;">mixed</strong> = wait · <strong style="color:#991b1b;">both Sell</strong> = avoid. A good sign, never a guarantee.</p>
+          ${dips.list.map((d) => dipRowHtml(d, appUrl)).join("")}
+          ${dips.items.length ? `<p style="margin:22px 0 14px;font-size:11px;font-weight:700;color:#1e3a8a;text-transform:uppercase;letter-spacing:.08em;">A closer look at the best ${dips.items.length}</p>` : ""}
           ${dips.items.map((d, i) => dipItemHtml(d, i + 1, appUrl)).join("")}
-          ${dips.stillFalling.length ? `<p style="margin:0 0 12px;font-size:13px;line-height:1.6;color:#0b1730;"><strong>Still falling, avoid for now:</strong> ${dips.stillFalling.map((d) => `${d.name} (${d.ticker}, ${d.drawdownPct.toFixed(0)}% below its high)`).join(", ")}.</p>` : ""}
           <p style="margin:0;font-size:11px;color:#5b6b82;">A dip that passes the checks is a good sign, not a guarantee. This is not financial advice. Past performance is not a guarantee of future results.</p>
         </td></tr>
 
@@ -283,6 +285,19 @@ const DIP_STYLE: Record<string, { bg: string; color: string }> = {
   avoid: { bg: "#fee2e2", color: "#991b1b" },
   "not-a-dip": { bg: "#eef2fa", color: "#1e3a8a" },
 };
+
+const OVERALL_COLOUR: Record<string, string> = { "both-buy": "#065f46", mixed: "#92400e", "both-sell": "#991b1b", pending: "#5b6b82" };
+
+/** One line of "Today's dips": same content as the Dip finder list. */
+function dipRowHtml(d: DipDigest["list"][number], appUrl: string) {
+  return `
+          <div style="padding:11px 0;border-bottom:1px solid #e1e7f0;">
+            <a href="${appUrl}/dip-finder?t=${encodeURIComponent(d.ticker)}" style="color:#0b1730;text-decoration:none;font-size:14px;font-weight:700;">${d.name}</a>
+            <span style="font-size:12px;color:#5b6b82;"> ${d.ticker} · ${d.drawdownPct.toFixed(0)}% below its 1-year high</span>
+            <div style="margin-top:5px;">${sig("News", d.news)} ${sig("Price", d.trend)}</div>
+            <div style="margin-top:5px;font-size:13px;font-weight:700;color:${OVERALL_COLOUR[d.overall]};">${d.label}</div>
+          </div>`;
+}
 
 /** One checked dip, same wording as the Dip finder page. */
 function dipItemHtml(d: DipDigest["items"][number], index: number, appUrl: string) {

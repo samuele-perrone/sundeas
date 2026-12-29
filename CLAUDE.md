@@ -52,7 +52,7 @@ Tickers: `tickerDisplay()` (keeps T212's London `l`, e.g. `VWRPl`) is the data k
 
 Market hours: `lib/market-hours.ts` (LSE + US regular sessions, shown in UK time on the dashboard and in emails; unknown bare tickers show nothing). Holiday/half-day lists cover through 2027 — **update them each year**; unit tests in `lib/market-hours.test.ts`.
 
-Home screen is `/dashboard` (holdings, "Potential buys to research", briefing, news); `/portfolio` only redirects there. Holdings and potential buys use one item layout everywhere (number, ticker, name, signal, market hours, reason, **Why it could rise / What could hold it back**, news tone + 7/30-day trend): `app/components/BriefingItem.tsx` on the dashboard, `briefingItemHtml()` in `lib/emails/daily-digest.ts` — change both together. The signals call returns upside/risks/tone per holding. For superadmins the email also has a **Dip finder** section (`lib/research/dip-digest.ts`): the top 3 "starting to recover" dips from that morning's 07:30 scan with their full check (same cached read as the page) plus a "still falling" line. The digest email shows the same "Potential buys to research" list, right after the holdings — both read the latest saved insight, so they always match.
+Home screen is `/dashboard` (holdings, "Potential buys to research", briefing, news); `/portfolio` only redirects there. Holdings and potential buys use one item layout everywhere (number, ticker, name, signal, market hours, reason, **Why it could rise / What could hold it back**, news tone + 7/30-day trend): `app/components/BriefingItem.tsx` on the dashboard, `briefingItemHtml()` in `lib/emails/daily-digest.ts` — change both together. The signals call returns upside/risks/tone per holding. For superadmins the email also has the **Today's dips** list (every dip with its two signals, same order as the page via `rankDips()` in `lib/research/dip-list.ts`) and the full check for the best three (`lib/research/dip-digest.ts`). The digest email shows the same "Potential buys to research" list, right after the holdings — both read the latest saved insight, so they always match.
 
 ### AI calls (`lib/insights.ts`)
 
@@ -60,12 +60,12 @@ Model `claude-opus-5-5` at effort `medium` (constants `MODEL` / `EFFORT`), three
 
 ### Dip finder page (`/dip-finder`, superadmin-only; `/charts` redirects)
 
-**Two signals per company, everywhere (list, company check, email):** **News** (Buy/Sell/Neutral: Opus reads each dip's last 3 days of headlines in one batch call, cron `/api/dip-signals` 07:45 UTC Tue–Sat, stored on the `dip_scans` row as `newsSignal`/`newsReason`) and **Price trend** (rules in `lib/research/signals.ts`: this week's move + distance from the yearly low, stored as `trend`/`trendReason`). `combine()` → both Buy = worth a closer look, mixed = wait, both Sell = avoid; the list is sorted that way. The company check (`getTickerRead`) gets the morning news signal as `newsHint` so it agrees with the list. UI: `app/components/dip-finder/Signals.tsx`.
+**Two signals per company, everywhere (list, company check, email):** **News** (Buy/Sell/Neutral: Opus reads each dip's last 3 days of headlines in one batch call, `/api/dip-signals` daily 06:30 UK, stored on the `dip_scans` row as `newsSignal`/`newsReason`) and **Price trend** (rules in `lib/research/signals.ts`: this week's move + distance from the yearly low, stored as `trend`/`trendReason`). `combine()` → both Buy = worth a closer look, mixed = wait, both Sell = avoid; the list is sorted that way. The company check (`getTickerRead`) gets the morning news signal as `newsHint` so it agrees with the list. UI: `app/components/dip-finder/Signals.tsx`.
 
 **Audience: a software engineer with no finance background.** Keep everything in plain English (no "52-week", "support", "MACD" outside the Advanced section): what's shown up front is the dip list, the "Is X worth buying on this dip?" checklist and news, a one-line price chart (`SimpleChart`), and price alerts. The full trader's chart, patterns and backtest sit in a closed "Advanced (for traders)" section. Only the selected ticker's prices are fetched. Layout: three columns from `lg` (1024px, incl. tablet landscape) — left sidebar (search, your stocks, today's drops), middle (`TickerMain`: dip check + simple chart + Advanced), right sidebar (`TickerFacts`: facts at a glance + alerts); sidebars are sticky. Middle and right panels stream under `<Suspense key={ticker}>` so clicks are soft navigations without a page reload; search uses `router.push`. Finnhub research is cached 1h (`lib/research/research-cache.ts`) and shared by the facts panel and the dip check.
 
 
-The page is built around the user's approach: **buy a dip only with confirmation**. Top: **Dip finder** (`/api/dip-scan` cron, 07:30 UTC Tue–Sat, ~47 US stocks in `lib/research/dip-scan.ts` `UNIVERSE`, Finnhub quote/metrics/analysts only, stored in `dip_scans`). Then **"Is X worth buying on this dip?"** (`lib/research/read.ts`, cached per ticker per day): the verdict is the deterministic checklist in `lib/research/dip.ts` (dropped ≥15%? stopped falling? good news? business growing? pros agree? + red flags) → *Dip with confirmation / wait / falling knife / not a dip*; Opus only judges the news tone and explains, citing stories by id. Unit tests use real JPM/CRWV/MSTR numbers. The chart and technical detail below are for reference.
+The page is built around the user's approach: **buy a dip only with confirmation**. Top: **Dip finder** (`/api/dip-scan`, 06:00 UK Tue–Sat, ~47 US stocks in `lib/research/dip-scan.ts` `UNIVERSE`, Finnhub quote/metrics/analysts only, stored in `dip_scans`). Then **"Is X worth buying on this dip?"** (`lib/research/read.ts`, cached per ticker per day): the verdict is the deterministic checklist in `lib/research/dip.ts` (dropped ≥15%? stopped falling? good news? business growing? pros agree? + red flags) → *Dip with confirmation / wait / falling knife / not a dip*; Opus only judges the news tone and explains, citing stories by id. Unit tests use real JPM/CRWV/MSTR numbers. The chart and technical detail below are for reference.
 
 TrendSpider-style chart reading, visible only to profiles with `role = 'superadmin'` (`lib/auth/superadmin.ts`; the page 404s and the nav link is hidden for everyone else). Daily candles from Alpha Vantage compact (~100 days, free tier) cached 12h via `unstable_cache` in `lib/technical/candles.ts` (failures are thrown, so never cached). Pure, unit-tested engine in `lib/technical/`: indicators (SMA/EMA/RSI/MACD), pivots, trendlines, support/resistance, volume profile + thin zone, patterns (inverse/H&S, double bottom/top, range, 20-day breakouts, MACD/MA crosses, RSI), and an event-study backtest (5/10/20-day forward returns vs baseline). Every finding carries a "what would prove it wrong". Chart: `lightweight-charts` v5 in `app/components/charts/ChartView.tsx`. Price alerts: `price_alerts` table (RLS, own rows), `/api/alerts`, checked against the latest close by the daily sync (`lib/price-alerts.ts`), emailed once then deactivated.
 
@@ -77,13 +77,15 @@ The daily briefing's market-wide stories, so the user hears about companies they
 
 Free tiers only: Finnhub = US company news; Alpha Vantage = daily prices (London as `.LON`, 1 req/s, 25/day). ETFs get news about their top 5 companies instead (`lib/etf-constituents.ts`): London ETFs map to a US twin fund (VWRP → VT, …) whose holdings come from Alpha Vantage `ETF_PROFILE`; each story is tagged "Company ≈X% of fund". To support another ETF, add it to `US_TWIN`.
 
-### Cron jobs (`vercel.json`)
+### Scheduled jobs (`vercel.json` `schedules`, timezone Europe/London)
 
-| Route | Schedule (UTC) |
-|---|---|
-| `/api/dip-scan` | 07:30 UTC Tue–Sat — price scan of ~47 US stocks + price-trend signal |
-| `/api/dip-signals` | 07:45 UTC Tue–Sat — news signal for each dip (one AI call) |
-| `/api/sync-portfolios` | Daily 08:00 UTC — the only place insights/signals are generated; emails each portfolio owner |
+| Name | Route | UK time |
+|---|---|---|
+| `dip-scan` | `/api/dip-scan` | 06:00 Tue–Sat — prices of ~46 US stocks + price-trend signal |
+| `dip-signals` | `/api/dip-signals` | 06:30 daily — news signal for each dip (one AI call) |
+| `daily-briefing` | `/api/sync-portfolios` | 07:00 daily — generates the briefings and sends the emails |
+
+Vercel Schedules, not legacy `crons` (UTC only, so times would shift in summer). Run one now: `npx vercel@latest schedules invoke <name>`.
 
 Secured with `Authorization: Bearer $CRON_SECRET` via `isCronRequest()` (`lib/auth/cron.ts`). `/api/sync-portfolios?email=0` runs without sending emails. Email HTML: everything passes through `escapeDeep()`; Resend returns errors instead of throwing, so check `error`.
 

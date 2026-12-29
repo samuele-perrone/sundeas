@@ -169,9 +169,8 @@ export async function fetchCompanyResearch(symbol: string): Promise<CompanyResea
     lastEarnings: (earnings ?? []).slice(0, 4),
     metrics: m
       ? {
-          high52w: m["52WeekHigh"] ?? null,
+          ...yearlyRange(m, quote?.c),
           high52wDate: (m["52WeekHighDate"] as unknown as string) ?? null,
-          low52w: m["52WeekLow"] ?? null,
           peTTM: m["peTTM"] ?? null,
           beta: m["beta"] ?? null,
           revenueGrowthYoY: m["revenueGrowthTTMYoy"] ?? null,
@@ -183,6 +182,16 @@ export async function fetchCompanyResearch(symbol: string): Promise<CompanyResea
     quote: quote?.c ? { price: quote.c, dayChangePct: quote.dp ?? null } : null,
     insiderMspr3m: insiderRows.length ? insiderRows.reduce((s, r) => s + r.mspr, 0) : null,
   };
+}
+
+/**
+ * Finnhub gives some foreign companies' yearly range in their home currency (Novo Nordisk: kroner)
+ * while the quote is in dollars. A price under half its own yearly low can't be real: drop the range.
+ */
+function yearlyRange(m: Record<string, number | null>, price: number | undefined) {
+  const high = m["52WeekHigh"] ?? null;
+  const low = m["52WeekLow"] ?? null;
+  return price && low && price < low * 0.5 ? { high52w: null, low52w: null } : { high52w: high, low52w: low };
 }
 
 /** The 3 calls the daily dip scan needs (quote, key numbers, analysts), vs 7 for a full research fetch. */
@@ -198,9 +207,8 @@ export async function fetchDipBasics(symbol: string): Promise<Pick<CompanyResear
     analysts: (recs ?? []).slice(0, 1),
     metrics: m
       ? {
-          high52w: m["52WeekHigh"] ?? null,
+          ...yearlyRange(m, quote?.c),
           high52wDate: (m["52WeekHighDate"] as unknown as string) ?? null,
-          low52w: m["52WeekLow"] ?? null,
           peTTM: m["peTTM"] ?? null,
           beta: m["beta"] ?? null,
           revenueGrowthYoY: m["revenueGrowthTTMYoy"] ?? null,

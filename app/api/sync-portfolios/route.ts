@@ -14,7 +14,7 @@ import { dailyDigestEmail } from "@/lib/emails/daily-digest";
 import { Resend } from "resend";
 import { NextRequest, NextResponse } from "next/server";
 
-// Cron job — runs daily at 8am UTC (vercel.json)
+// Cron job — runs daily at 7am UK time (vercel.json)
 // Briefings, market movers and up to 3 dip checks (AI calls) can take a few minutes.
 export const maxDuration = 300;
 

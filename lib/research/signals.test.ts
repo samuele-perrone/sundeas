@@ -32,6 +32,7 @@ describe("combine", () => {
     assert.equal(combine("sell", "sell").overall, "both-sell");
     assert.equal(combine("buy", "sell").overall, "mixed");
     assert.equal(combine("neutral", "buy").overall, "mixed");
+    assert.match(combine("neutral", "neutral").label, /No clear signal/);
     assert.equal(combine(null, "buy").overall, "pending");
   });
 });

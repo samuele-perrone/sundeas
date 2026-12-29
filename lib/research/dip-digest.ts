@@ -1,13 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { DIP_THRESHOLD, type DipVerdict } from "@/lib/research/dip";
+import type { DipVerdict } from "@/lib/research/dip";
+import { rankDips } from "@/lib/research/dip-list";
 import type { DipScanRow } from "@/lib/research/dip-scan";
 import { getTickerRead } from "@/lib/research/read";
-import { combine, type Signal } from "@/lib/research/signals";
+import type { Overall, Signal } from "@/lib/research/signals";
 
 /**
- * The Dip finder section of the morning email: the best-looking dips from that morning's scan
- * (07:30), each with the full news-led check (the same cached read the Dip finder page shows),
- * plus a short list of the ones still falling.
+ * The Dip finder section of the morning email: every dip from the latest scan with its two signals
+ * (same list as the page), then the full news-led check for the best three.
  */
 
 export interface DipDigestItem {
@@ -30,7 +30,8 @@ export interface DipDigestItem {
 export interface DipDigest {
   scannedOn: string;
   items: DipDigestItem[];
-  stillFalling: { ticker: string; name: string; drawdownPct: number }[];
+  /** Every dip with its two signals, same order as the Dip finder page. */
+  list: { ticker: string; name: string; drawdownPct: number; news: Signal | null; trend: Signal; overall: Overall; label: string }[];
 }
 
 const CHECKED = 3; // full checks (one AI call each, cached for the day)
@@ -39,23 +40,12 @@ export async function loadDipDigest(admin: SupabaseClient): Promise<DipDigest | 
   const { data: last } = await admin.from("dip_scans").select("scanned_on").order("scanned_on", { ascending: false }).limit(1).maybeSingle();
   if (!last) return null;
   const { data: rows } = await admin.from("dip_scans").select("data").eq("scanned_on", last.scanned_on);
-  const dips = (rows ?? []).map((r) => r.data as DipScanRow).filter((d) => d.drawdownPct >= DIP_THRESHOLD);
-
-  const trendOf = (d: DipScanRow): Signal => d.trend ?? (d.preVerdict === "avoid" ? "sell" : d.stillFalling ? "neutral" : "buy");
-  const ORDER = { "both-buy": 0, mixed: 1, pending: 2, "both-sell": 3 } as const;
-  const overall = (d: DipScanRow) => combine(d.newsSignal ?? null, trendOf(d)).overall;
-  // Best first: both signals say buy, then the strongest single buy signal.
-  const recovering = dips
-    .filter((d) => overall(d) !== "both-sell" && (d.newsSignal === "buy" || trendOf(d) === "buy"))
-    .sort((a, b) => ORDER[overall(a)] - ORDER[overall(b)] || b.drawdownPct - a.drawdownPct);
-  const stillFalling = dips
-    .filter((d) => overall(d) === "both-sell" || (d.preVerdict === "avoid" && d.newsSignal !== "buy"))
-    .sort((a, b) => b.drawdownPct - a.drawdownPct)
-    .slice(0, 5)
-    .map((d) => ({ ticker: d.ticker, name: d.name, drawdownPct: d.drawdownPct }));
+  const list = rankDips((rows ?? []).map((r) => r.data as DipScanRow));
+  // Worth a closer look: at least one Buy and no Sell.
+  const best = list.filter((d) => (d.news === "buy" || d.trend === "buy") && d.news !== "sell" && d.trend !== "sell");
 
   const items: DipDigestItem[] = [];
-  for (const d of recovering.slice(0, CHECKED)) {
+  for (const { row: d, news, trend, label } of best.slice(0, CHECKED)) {
     const hint = d.newsSignal ? { signal: d.newsSignal, reason: d.newsReason ?? "" } : null;
     const read = await getTickerRead(d.ticker, d.ticker, d.ticker, hint); // US tickers: display = Alpha Vantage symbol
     const ok = read && !("error" in read) ? read : null;
@@ -69,12 +59,16 @@ export async function loadDipDigest(admin: SupabaseClient): Promise<DipDigest | 
       explanation: ok?.dip.explanation ?? "The news check couldn't run this morning; open it on the Dip finder page.",
       upside: ok?.upside ?? null,
       risks: ok?.risks ?? null,
-      news: d.newsSignal ?? null,
+      news,
       newsReason: d.newsReason ?? null,
-      trend: trendOf(d),
+      trend,
       trendReason: d.trendReason ?? "",
-      overallLabel: combine(d.newsSignal ?? null, trendOf(d)).label,
+      overallLabel: label,
     });
   }
-  return { scannedOn: last.scanned_on, items, stillFalling };
+  return {
+    scannedOn: last.scanned_on,
+    items,
+    list: list.map(({ row, news, trend, overall, label }) => ({ ticker: row.ticker, name: row.name, drawdownPct: row.drawdownPct, news, trend, overall, label })),
+  };
 }

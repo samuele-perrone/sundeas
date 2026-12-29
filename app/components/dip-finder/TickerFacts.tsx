@@ -119,7 +119,7 @@ export default async function TickerFacts({ sel, alerts }: { sel: Selected; aler
           Price alerts
         </h2>
         <p className="mt-1 mb-3 text-xs text-[var(--muted)]">
-          An email when the price goes above or below your number. Checked daily at 08:00 UK time.
+          An email when the price goes above or below your number. Checked daily at 7am UK time.
         </p>
         {price != null && <AlertForm ticker={sel.display} avSymbol={sel.av} suggestedLevel={price} />}
         {alerts.length > 0 && (

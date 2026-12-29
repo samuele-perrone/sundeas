@@ -6,9 +6,8 @@ import TickerFacts, { TickerFactsSkeleton, type AlertRow } from "@/app/component
 import TickerMain, { TickerMainSkeleton, type Selected } from "@/app/components/dip-finder/TickerMain";
 import TickerSearch from "@/app/components/dip-finder/TickerSearch";
 import { OVERALL_STYLE, SignalPill, SignalsLegend } from "@/app/components/dip-finder/Signals";
-import { combine, type Signal } from "@/lib/research/signals";
+import { rankDips } from "@/lib/research/dip-list";
 import { getSuperadmin } from "@/lib/auth/superadmin";
-import { DIP_THRESHOLD } from "@/lib/research/dip";
 import { UNIVERSE, type DipScanRow } from "@/lib/research/dip-scan";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { chartSymbol } from "@/lib/technical/symbols";
@@ -47,15 +46,7 @@ export default async function DipFinderPage({ searchParams }: { searchParams: Pr
     ? await service.from("dip_scans").select("data").eq("scanned_on", lastScan.scanned_on)
     : { data: [] as { data: DipScanRow }[] };
 
-  // Rows scanned before the price-trend signal existed fall back to the old status.
-  const trendOf = (d: DipScanRow): Signal => d.trend ?? (d.preVerdict === "avoid" ? "sell" : d.stillFalling ? "neutral" : "buy");
-  const ORDER = { "both-buy": 0, mixed: 1, pending: 2, "both-sell": 3 } as const;
-  const rank = (d: DipScanRow) => ORDER[combine(d.newsSignal ?? null, trendOf(d)).overall];
-  const dips = (scanRows ?? [])
-    .map((r) => r.data as DipScanRow)
-    .filter((r) => r.drawdownPct >= DIP_THRESHOLD)
-    .sort((a, b) => rank(a) - rank(b) || b.drawdownPct - a.drawdownPct)
-    .slice(0, 20);
+  const dips = rankDips((scanRows ?? []).map((r) => r.data as DipScanRow));
 
   // Your stocks: holdings and the latest briefing's potential buys.
   const ideas = ((latest?.market_context as { suggestions?: { exampleTicker?: string | null }[] } | null)?.suggestions ?? [])
@@ -72,7 +63,7 @@ export default async function DipFinderPage({ searchParams }: { searchParams: Pr
     const s = chartSymbol(raw);
     return mine.get(s.display) ?? { ...s, raw, name: UNIVERSE[s.display] };
   };
-  const selected: Selected | null = typed ? pick(typed) : dips[0] ? pick(dips[0].ticker) : list[0] ?? null;
+  const selected: Selected | null = typed ? pick(typed) : dips[0] ? pick(dips[0].row.ticker) : list[0] ?? null;
   if (selected && !selected.name && UNIVERSE[selected.display]) selected.name = UNIVERSE[selected.display];
 
   // The morning news signal for the selected company, so the list and the check agree.
@@ -111,12 +102,10 @@ export default async function DipFinderPage({ searchParams }: { searchParams: Pr
               <SignalsLegend />
             </div>
             {dips.length === 0 ? (
-              <p className="mt-2 text-sm text-[var(--muted)]">{lastScan ? "No big drops today." : "The first scan runs at 07:30 UK time on the next weekday."}</p>
+              <p className="mt-2 text-sm text-[var(--muted)]">{lastScan ? "No big drops today." : "The first scan runs early tomorrow morning."}</p>
             ) : (
               <ul className="mt-2 flex flex-col">
-                {dips.map((d) => {
-                  const trend = trendOf(d);
-                  const c = combine(d.newsSignal ?? null, trend);
+                {dips.map(({ row: d, news, trend, overall, label }) => {
                   const active = d.ticker === selected?.display;
                   return (
                     <li key={d.ticker}>
@@ -133,10 +122,10 @@ export default async function DipFinderPage({ searchParams }: { searchParams: Pr
                           {d.ticker} · {d.drawdownPct.toFixed(0)}% below its 1-year high
                         </span>
                         <span className="flex flex-wrap items-center gap-1.5">
-                          <SignalPill label="News" signal={d.newsSignal ?? null} />
+                          <SignalPill label="News" signal={news} />
                           <SignalPill label="Price" signal={trend} />
                         </span>
-                        <span className={`rounded-md border px-2 py-1 text-xs font-semibold ${OVERALL_STYLE[c.overall]}`}>{c.label}</span>
+                        <span className={`rounded-md border px-2 py-1 text-xs font-semibold ${OVERALL_STYLE[overall]}`}>{label}</span>
                       </Link>
                     </li>
                   );
