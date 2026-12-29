@@ -12,7 +12,7 @@ async function browserClient() {
 export default function LoginForm({ next = "/dashboard" }: { next?: string }) {
 
   const [email, setEmail] = useState("");
-  const [magicState, setMagicState] = useState<"idle" | "loading" | "sent" | "error">("idle");
+  const [magicState, setMagicState] = useState<"idle" | "loading" | "sent" | "error" | "not-approved">("idle");
 
   async function signInWithGoogle() {
     const supabase = await browserClient();
@@ -30,7 +30,9 @@ export default function LoginForm({ next = "/dashboard" }: { next?: string }) {
       email,
       options: { emailRedirectTo: `${location.origin}/api/auth/callback?next=${next}` },
     });
-    setMagicState(error ? "error" : "sent");
+    // The database refuses new accounts whose email isn't in allowed_emails.
+    const refused = error?.message.includes("saving new user");
+    setMagicState(refused ? "not-approved" : error ? "error" : "sent");
   }
 
   return (
@@ -81,6 +83,11 @@ export default function LoginForm({ next = "/dashboard" }: { next?: string }) {
           >
             {magicState === "loading" ? "Sending…" : "Send magic link"}
           </button>
+          {magicState === "not-approved" && (
+            <p role="alert" className="text-center text-xs text-red-600 dark:text-red-400">
+              This email isn&apos;t approved yet. Sundeas is invite only for now.
+            </p>
+          )}
           {magicState === "error" && (
             <p role="alert" className="text-center text-xs text-red-600 dark:text-red-400">
               Couldn&apos;t send the link. Wait a minute and try again.

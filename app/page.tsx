@@ -92,7 +92,7 @@ export default function Home() {
           <div className="relative mx-auto flex max-w-5xl flex-col items-center gap-7 px-6 py-28 text-center">
             <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-1.5 text-xs font-medium text-[var(--muted)] shadow-sm">
               <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
-              Free · Works with Trading 212
+              Invite only · Free · Works with Trading 212
             </div>
 
             <h1 className="max-w-3xl text-5xl font-bold leading-[1.1] tracking-tight text-[var(--foreground)] sm:text-6xl">

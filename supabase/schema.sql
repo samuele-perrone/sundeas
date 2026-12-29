@@ -214,3 +214,35 @@ revoke insert, update, delete, truncate on insights from anon, authenticated;
 -- Trading 212 credentials are server-side only.
 revoke select on portfolios from anon, authenticated;
 grant select (id, user_id, name, source, cash_available, created_at) on portfolios to authenticated;
+
+-- ============================================================
+-- Invite-only sign-ups (applied 2026-12-29). Approve someone:
+--   insert into allowed_emails (email) values ('person@example.com');
+-- On a fresh database, add your own email before the first sign-in.
+-- ============================================================
+
+create table if not exists public.allowed_emails (
+  email text primary key,
+  note text,
+  created_at timestamptz not null default now()
+);
+alter table public.allowed_emails enable row level security;
+revoke all on public.allowed_emails from anon, authenticated;
+
+create or replace function public.require_approved_email()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (
+    select 1 from public.allowed_emails a where lower(trim(a.email)) = lower(new.email)
+  ) then
+    raise exception 'signup_not_approved';
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function public.require_approved_email() from public, anon, authenticated;
+
+drop trigger if exists require_approved_email on auth.users;
+create trigger require_approved_email
+  before insert on auth.users
+  for each row execute function public.require_approved_email();

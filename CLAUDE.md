@@ -40,6 +40,8 @@ Trading 212 sync has one path, `lib/t212-sync.ts` (connect, Sync button, cron): 
 
 Supabase Auth with Google/Apple OAuth + Magic Link (no passwords). Callback at `/api/auth/callback/route.ts`. Profile row auto-created on sign-up via database trigger.
 
+**Sign-ups are invite only:** a `before insert` trigger on `auth.users` (`require_approved_email`) refuses any email not in the `allowed_emails` table (service role only). Approve someone by adding a row in the Supabase table editor. It only affects new accounts; removing a row doesn't lock out an existing one. Supabase reports a refusal as "Database error saving new user", which the login form and auth callback turn into a "not approved" message.
+
 ### Styling
 
 Tailwind CSS v4 — `@import "tailwindcss"` and `@theme` blocks in `globals.css`. No `tailwind.config.*` file.

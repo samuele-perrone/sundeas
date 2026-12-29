@@ -16,5 +16,7 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  return NextResponse.redirect(`${origin}`)
+  // Unapproved emails are refused by the database trigger, which Supabase reports as this generic error.
+  const refused = searchParams.get('error_description')?.includes('saving new user')
+  return NextResponse.redirect(`${origin}/login?error=${refused ? 'not-approved' : 'failed'}`)
 }
