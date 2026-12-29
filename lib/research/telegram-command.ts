@@ -4,12 +4,13 @@ import { SIGNAL_LABEL } from "./signals";
 
 /** Pure parts of the Telegram replies: understanding the message and formatting the list. */
 
-export type Command = { kind: "help" } | { kind: "dips" } | { kind: "buys" } | { kind: "portfolio" } | { kind: "trades" } | { kind: "ask"; question: string };
+export type Command = { kind: "help" } | { kind: "forget" } | { kind: "dips" } | { kind: "buys" } | { kind: "portfolio" } | { kind: "trades" } | { kind: "ask"; question: string };
 
 export function parseCommand(text: string): Command {
   const clean = text.trim().replace(/^\/(\w+)(@\w+)?/, "$1").trim();
   const t = clean.toLowerCase().replace(/[?!.]+$/, "");
   if (["start", "help", "hi", "hello"].includes(t)) return { kind: "help" };
+  if (["forget", "clear", "reset", "start over"].includes(t)) return { kind: "forget" };
   if (["dips", "list", "today's dips", "todays dips"].includes(t)) return { kind: "dips" };
   if (["portfolio", "my portfolio", "investments", "my investments", "progress", "my progress", "how am i doing"].includes(t)) return { kind: "portfolio" };
   if (["trades", "my trades", "history", "my history"].includes(t)) return { kind: "trades" };
@@ -38,6 +39,8 @@ export const HELP = `<b>What you can ask</b>
 <b>portfolio</b>: what your Trading 212 account is worth and how it's doing
 <b>trades</b>: your latest trades and results
 Or ask anything about markets, e.g. <b>what do you think of the UK100?</b>, <b>gold or S&amp;P 500?</b>, <b>why is AMD down?</b>, <b>how have my US shares done?</b>
+
+I remember our last 20 messages, for up to 30 days. Send <b>forget</b> to clear them.
 
 I look up live prices, statistics and news, so questions can take up to a minute.`;
 

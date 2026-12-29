@@ -274,3 +274,16 @@ create table if not exists public.portfolio_snapshots (
 );
 alter table public.portfolio_snapshots enable row level security;
 revoke all on public.portfolio_snapshots from anon, authenticated;
+
+-- The Telegram bot's memory of the conversation (service role only; rows older than 30 days are deleted).
+create table if not exists public.telegram_messages (
+  chat_id text not null,
+  message_id bigint not null,
+  role text not null check (role in ('user', 'bot')),
+  body text not null,
+  created_at timestamptz not null default now(),
+  primary key (chat_id, message_id)
+);
+create index if not exists telegram_messages_recent_idx on public.telegram_messages (chat_id, created_at desc);
+alter table public.telegram_messages enable row level security;
+revoke all on public.telegram_messages from anon, authenticated;

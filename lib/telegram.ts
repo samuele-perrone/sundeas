@@ -3,7 +3,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 /** Sends one Telegram message (HTML subset: escape anything untrusted first). Throws if Telegram refuses it. */
 export const telegramConfigured = () => !!process.env.TELEGRAM_BOT_TOKEN && !!process.env.TELEGRAM_CHAT_ID;
 
-export async function sendTelegram(html: string, opts: { silent?: boolean; replyTo?: number } = {}): Promise<void> {
+export async function sendTelegram(html: string, opts: { silent?: boolean; replyTo?: number } = {}): Promise<number> {
   // Never log the URL: it contains the bot token.
   const res = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
     method: "POST",
@@ -22,6 +22,7 @@ export async function sendTelegram(html: string, opts: { silent?: boolean; reply
     const body = (await res.json().catch(() => null)) as { description?: string } | null;
     throw new Error(`Telegram ${res.status}: ${body?.description ?? "no details"}`);
   }
+  return ((await res.json()) as { result: { message_id: number } }).result.message_id;
 }
 
 /** Sent by Telegram with every webhook call. Derived from the bot token, so there's no extra secret to manage. */

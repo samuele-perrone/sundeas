@@ -5,6 +5,7 @@ import { alertMessages, nextStreak, strongChanges, withQuote, type AlertState } 
 import { rankDips } from "@/lib/research/dip-list";
 import type { DipScanRow } from "@/lib/research/dip-scan";
 import { applyNewsSignals, fetchDipNews, newsKey } from "@/lib/research/dip-signals";
+import { plain, remember } from "@/lib/research/telegram-memory";
 import { sendTelegram } from "@/lib/telegram";
 
 /**
@@ -75,7 +76,10 @@ export async function runDipWatch(admin: SupabaseClient) {
     const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", hourCycle: "h23" }).format(now));
     const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://sundeas.com";
     // If this throws, the state below isn't saved, so the next run tries again.
-    for (const m of alertMessages(changes, appUrl, "Dip finder: both signals now agree")) await sendTelegram(m, { silent: hour >= 22 || hour < 8 });
+    for (const m of alertMessages(changes, appUrl, "Dip finder: both signals now agree")) {
+      const id = await sendTelegram(m, { silent: hour >= 22 || hour < 8 });
+      await remember(admin, id, "bot", plain(m)); // so "why?" after an alert makes sense
+    }
   }
 
   // 4. Remember what was seen and sent.
