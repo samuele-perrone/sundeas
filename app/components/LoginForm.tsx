@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { isSignupRefused } from "@/lib/auth/signup-refused";
 
 // Load the Supabase browser client only when someone actually signs in.
 async function browserClient() {
@@ -31,7 +32,7 @@ export default function LoginForm({ next = "/dashboard" }: { next?: string }) {
       options: { emailRedirectTo: `${location.origin}/api/auth/callback?next=${next}` },
     });
     // The database refuses new accounts whose email isn't in allowed_emails.
-    const refused = error?.message.includes("saving new user");
+    const refused = isSignupRefused(error?.message);
     setMagicState(refused ? "not-approved" : error ? "error" : "sent");
   }
 

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { isSignupRefused } from '@/lib/auth/signup-refused'
 
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url)
@@ -16,7 +17,6 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  // Unapproved emails are refused by the database trigger, which Supabase reports as this generic error.
-  const refused = searchParams.get('error_description')?.includes('saving new user')
+  const refused = isSignupRefused(searchParams.get('error_description'))
   return NextResponse.redirect(`${origin}/login?error=${refused ? 'not-approved' : 'failed'}`)
 }
