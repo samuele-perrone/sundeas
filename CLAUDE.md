@@ -86,6 +86,9 @@ Free tiers only: Finnhub = US company news; Alpha Vantage = daily prices (London
 | `dip-scan` | `/api/dip-scan` | 06:00 Tue–Sat — prices of ~46 US stocks + price-trend signal |
 | `dip-signals` | `/api/dip-signals` | 06:30 daily — news signal for each dip (one AI call) |
 | `daily-briefing` | `/api/sync-portfolios` | 07:00 daily — generates the briefings and sends the emails |
+| `dip-watch` | `/api/dip-watch` | every 4 hours (00, 04, 08…) — refreshes dip prices/news, Telegram message on strong changes |
+
+**Telegram alerts** (`lib/research/dip-watch.ts`; pure rules in `dip-alerts.ts`; `lib/telegram.ts`): a message goes out only when a company *becomes* both-Buy or both-Sell; the same verdict isn't repeated within 3 days unless the opposite was sent in between. Silent 22:00–08:00 UK. State in `dip_alert_state`, saved only after a successful send so failures retry. It updates the latest `dip_scans` rows in place, so the page matches the message. Opus only reads companies with a new headline (`newsKey`) and a non-neutral trend. Does nothing until both Telegram env vars are set.
 
 Vercel Schedules, not legacy `crons` (UTC only, so times would shift in summer). Run one now: `npx vercel@latest schedules invoke <name>`.
 
@@ -105,6 +108,8 @@ NEXT_PUBLIC_APP_URL
 NEXT_PUBLIC_GA_MEASUREMENT_ID
 ALPHA_VANTAGE_API_KEY   # fallback news/price source (London tickers use .LON)
 FINNHUB_API_KEY         # primary news/price source
+TELEGRAM_BOT_TOKEN      # from @BotFather; dip alerts
+TELEGRAM_CHAT_ID        # chat that receives them
 ```
 
 ### Database schema (key tables)

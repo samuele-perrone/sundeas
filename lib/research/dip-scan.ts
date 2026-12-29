@@ -29,6 +29,7 @@ export interface DipScanRow {
   return5d: number | null;
   drawdownPct: number;
   high52w: number;
+  low52w?: number;
   revenueGrowthYoY: number | null;
   analystBuyShare: number | null;
   earningsDate: string | null;
@@ -38,6 +39,8 @@ export interface DipScanRow {
   trendReason?: string;
   newsSignal?: Signal; // news signal, added by /api/dip-signals at 06:30
   newsReason?: string;
+  newsKey?: string; // newest headline when the news was read, so unchanged news isn't read again
+  checkedAt?: string; // last 4-hourly price refresh (/api/dip-watch)
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -85,6 +88,7 @@ export async function runDipScan(admin: SupabaseClient): Promise<{ scanned: numb
         return5d: m.return5d,
         drawdownPct: pre.drawdownPct,
         high52w: m.high52w,
+        low52w: m.low52w,
         revenueGrowthYoY: m.revenueGrowthYoY,
         analystBuyShare: total ? (recs!.strongBuy + recs!.buy) / total : null,
         earningsDate: null, // looked up in the full check on the Charts page

@@ -32,24 +32,31 @@ function relevant(news: NewsArticle[], ticker: string, name: string): NewsArticl
     .slice(0, 6);
 }
 
-export async function runDipSignals(admin: SupabaseClient): Promise<{ scannedOn: string | null; read: number }> {
-  const { data: last } = await admin.from("dip_scans").select("scanned_on").order("scanned_on", { ascending: false }).limit(1).maybeSingle();
-  if (!last) return { scannedOn: null, read: 0 };
-  const { data: rows } = await admin.from("dip_scans").select("ticker, data").eq("scanned_on", last.scanned_on);
-  const dips = (rows ?? []).map((r) => r.data as DipScanRow).filter((d) => d.drawdownPct >= DIP_THRESHOLD);
-  if (dips.length === 0) return { scannedOn: last.scanned_on, read: 0 };
+/** Identifies the newest headline: when it hasn't changed, the news needn't be read again. */
+export const newsKey = (news: NewsArticle[]) => (news[0] ? `${news[0].publishedAt} ${news[0].headline}` : "none");
 
-  // Finnhub free tier: 60 calls/minute.
-  const newsBy = new Map<string, NewsArticle[]>();
+/** Recent headlines per company. Failed fetches are listed, never treated as "no news". */
+export async function fetchDipNews(dips: DipScanRow[]): Promise<{ news: Map<string, NewsArticle[]>; failed: string[] }> {
+  const news = new Map<string, NewsArticle[]>();
+  const failed: string[] = [];
   for (const d of dips) {
     const started = Date.now();
-    newsBy.set(d.ticker, relevant(await fetchCompanyNews(d.ticker, day(3), day(0)), d.ticker, d.name));
-    await sleep(Math.max(0, 1100 - (Date.now() - started)));
+    try {
+      news.set(d.ticker, relevant(await fetchCompanyNews(d.ticker, day(3), day(0), true), d.ticker, d.name));
+    } catch (err) {
+      console.error(`Dip news: ${d.ticker} failed:`, err);
+      failed.push(d.ticker);
+    }
+    await sleep(Math.max(0, 1100 - (Date.now() - started))); // Finnhub free tier: 60 calls/minute
   }
+  return { news, failed };
+}
 
+/** One Opus call for all the given companies; returns the rows it answered for, with their news signal. */
+export async function applyNewsSignals(dips: DipScanRow[], news: Map<string, NewsArticle[]>): Promise<DipScanRow[]> {
   const block = dips
     .map((d) => {
-      const n = newsBy.get(d.ticker) ?? [];
+      const n = news.get(d.ticker) ?? [];
       return `${d.ticker} (${d.name}):\n${
         n.length ? n.map((x) => `  - ${x.publishedAt.slice(0, 10)} "${x.headline}"${x.summary ? ` — ${x.summary.slice(0, 160)}` : ""}`).join("\n") : "  - No company news in the last 3 days."
       }`;
@@ -67,16 +74,28 @@ Rules: use only these headlines; no figures that aren't in them; never forecast 
   const { value, unsourced } = await askChecked(SignalsSchema, prompt, 12000, "Dip news signals", (v) => v.companies.map((c) => c.reason));
   const byTicker = new Map(value.companies.map((c) => [c.ticker.toUpperCase(), c]));
 
-  let read = 0;
-  for (const d of dips) {
+  return dips.flatMap((d) => {
     const c = byTicker.get(d.ticker);
-    if (!c) continue;
-    const reason = dropSentencesWith(c.reason, unsourced);
-    const { error } = await admin
-      .from("dip_scans")
-      .update({ data: { ...d, newsSignal: c.signal, newsReason: unsourced.some((f) => c.reason.includes(f)) ? "" : reason } })
-      .eq("scanned_on", last.scanned_on)
-      .eq("ticker", d.ticker);
+    if (!c) return [];
+    const newsReason = unsourced.some((f) => c.reason.includes(f)) ? "" : dropSentencesWith(c.reason, unsourced);
+    return [{ ...d, newsSignal: c.signal, newsReason, newsKey: newsKey(news.get(d.ticker) ?? []) }];
+  });
+}
+
+export async function runDipSignals(admin: SupabaseClient): Promise<{ scannedOn: string | null; read: number }> {
+  const { data: last } = await admin.from("dip_scans").select("scanned_on").order("scanned_on", { ascending: false }).limit(1).maybeSingle();
+  if (!last) return { scannedOn: null, read: 0 };
+  const { data: rows } = await admin.from("dip_scans").select("ticker, data").eq("scanned_on", last.scanned_on);
+  const dips = (rows ?? []).map((r) => r.data as DipScanRow).filter((d) => d.drawdownPct >= DIP_THRESHOLD);
+  if (dips.length === 0) return { scannedOn: last.scanned_on, read: 0 };
+
+  const { news } = await fetchDipNews(dips);
+  const withNews = dips.filter((d) => news.has(d.ticker));
+  if (withNews.length === 0) throw new Error("Dip signals: no company news could be fetched");
+
+  let read = 0;
+  for (const row of await applyNewsSignals(withNews, news)) {
+    const { error } = await admin.from("dip_scans").update({ data: row }).eq("scanned_on", last.scanned_on).eq("ticker", row.ticker);
     if (!error) read++;
   }
   return { scannedOn: last.scanned_on, read };

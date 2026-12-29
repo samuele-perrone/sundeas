@@ -48,6 +48,8 @@ export default async function DipFinderPage({ searchParams }: { searchParams: Pr
 
   const dips = rankDips((scanRows ?? []).map((r) => r.data as DipScanRow));
 
+  const checkedAt = dips.map((d) => d.row.checkedAt ?? "").sort().at(-1);
+
   // Your stocks: holdings and the latest briefing's potential buys.
   const ideas = ((latest?.market_context as { suggestions?: { exampleTicker?: string | null }[] } | null)?.suggestions ?? [])
     .map((s) => s.exampleTicker)
@@ -96,6 +98,8 @@ export default async function DipFinderPage({ searchParams }: { searchParams: Pr
               <p className="mt-1 text-xs text-[var(--muted)]">
                 Scanned {new Date(lastScan.scanned_on).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}, well-known US
                 companies 15%+ below their 1-year high
+                {checkedAt &&
+                  `. Prices updated ${new Date(checkedAt).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" })} UK time`}
               </p>
             )}
             <div className="mt-2 rounded-lg bg-[var(--background)] p-2.5">

@@ -246,3 +246,17 @@ drop trigger if exists require_approved_email on auth.users;
 create trigger require_approved_email
   before insert on auth.users
   for each row execute function public.require_approved_email();
+
+-- ============================================================
+-- What the 4-hourly Telegram check last saw and last sent per company (service role only)
+-- ============================================================
+
+create table if not exists public.dip_alert_state (
+  ticker text primary key,
+  overall text not null,           -- both-buy | both-sell | mixed | pending | none (not a dip)
+  alerted text,                    -- last verdict sent: both-buy | both-sell
+  alerted_at timestamptz,
+  updated_at timestamptz not null default now()
+);
+alter table public.dip_alert_state enable row level security;
+revoke all on public.dip_alert_state from anon, authenticated;

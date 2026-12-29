@@ -18,6 +18,12 @@
       "timezone": "Europe/London",
       "path": "/api/sync-portfolios",
       "requestMethod": "GET"
+    },
+    "dip-watch": {
+      "schedule": "0 */4 * * *",
+      "timezone": "Europe/London",
+      "path": "/api/dip-watch",
+      "requestMethod": "GET"
     }
   }
 }

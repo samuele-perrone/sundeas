@@ -194,6 +194,12 @@ function yearlyRange(m: Record<string, number | null>, price: number | undefined
   return price && low && price < low * 0.5 ? { high52w: null, low52w: null } : { high52w: high, low52w: low };
 }
 
+/** Just the latest price (1 call), for the 4-hourly check. */
+export async function fetchQuote(symbol: string): Promise<CompanyResearch["quote"]> {
+  const q = await safe<{ c?: number; dp?: number | null }>("/quote", { symbol });
+  return q?.c ? { price: q.c, dayChangePct: q.dp ?? null } : null;
+}
+
 /** The 3 calls the daily dip scan needs (quote, key numbers, analysts), vs 7 for a full research fetch. */
 export async function fetchDipBasics(symbol: string): Promise<Pick<CompanyResearch, "quote" | "metrics" | "analysts">> {
   const [quote, metric, recs] = await Promise.all([
