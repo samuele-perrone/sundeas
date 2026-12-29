@@ -160,3 +160,15 @@ export async function fetchDailyCandles(symbol: string): Promise<import("./techn
     .filter((c) => Number.isFinite(c.close))
     .sort((a, b) => a.time.localeCompare(b.time));
 }
+
+/** GBP per 1 unit of `currency`. Throws when unavailable, so callers can cache only real rates. */
+export async function fetchGbpRate(currency: string): Promise<number> {
+  const data = await avFetch<{ "Realtime Currency Exchange Rate"?: Record<string, string> }>({
+    function: "CURRENCY_EXCHANGE_RATE",
+    from_currency: currency,
+    to_currency: "GBP",
+  });
+  const rate = Number(data["Realtime Currency Exchange Rate"]?.["5. Exchange Rate"]);
+  if (!Number.isFinite(rate) || rate <= 0) throw new Error(`No ${currency} to GBP rate available`);
+  return rate;
+}

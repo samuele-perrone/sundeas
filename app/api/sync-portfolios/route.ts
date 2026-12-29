@@ -1,5 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getPortfolio, getCash, tickerDisplay, displayTicker } from "@/lib/t212";
+import { tickerDisplay, displayTicker } from "@/lib/t212";
+import { syncT212Portfolio } from "@/lib/t212-sync";
+import { isCronRequest } from "@/lib/auth/cron";
 import { getMarketData, type NewsArticle, type PriceTrend } from "@/lib/market-data";
 import { addIdeaOutlooks, generateDailyInsight, saveInsight, type HoldingSummary } from "@/lib/insights";
 import { createIdeaContextLoader } from "@/lib/idea-context";
@@ -41,8 +43,7 @@ interface Holding {
 }
 
 export async function GET(request: NextRequest) {
-  const auth = request.headers.get("authorization");
-  if (auth !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!isCronRequest(request)) {
     return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
   }
 
@@ -64,27 +65,7 @@ export async function GET(request: NextRequest) {
   for (const portfolio of portfolios) {
     if (portfolio.source !== "trading212" || !portfolio.t212_api_key) continue;
     try {
-      const secret = portfolio.t212_api_secret ?? undefined;
-      const [positions, cash] = await Promise.all([
-        getPortfolio(portfolio.t212_api_key, secret),
-        getCash(portfolio.t212_api_key, secret),
-      ]);
-
-      const now = new Date().toISOString();
-      const holdingsToUpsert = positions.map((pos) => ({
-        portfolio_id: portfolio.id,
-        ticker: pos.ticker,
-        name: tickerDisplay(pos.ticker),
-        quantity: pos.quantity,
-        avg_buy_price: pos.averagePrice,
-        current_price: pos.currentPrice,
-        last_synced_at: now,
-      }));
-
-      if (holdingsToUpsert.length > 0) {
-        await admin.from("holdings").upsert(holdingsToUpsert, { onConflict: "portfolio_id,ticker" });
-      }
-      await admin.from("portfolios").update({ cash_available: cash.free + cash.invested }).eq("id", portfolio.id);
+      await syncT212Portfolio(admin, portfolio);
     } catch (err) {
       console.error(`T212 sync failed for portfolio ${portfolio.id}:`, err);
     }
@@ -151,6 +132,7 @@ export async function GET(request: NextRequest) {
     });
   }
   let synced = 0;
+  let emailed = 0;
   let errors = 0;
   const date = new Date().toLocaleDateString("en-GB", {
     weekday: "long", day: "numeric", month: "long", year: "numeric",
@@ -225,7 +207,8 @@ export async function GET(request: NextRequest) {
       const userEmail = authUser?.email;
       if (userEmail && sendEmails) {
         const dayFocus = FOCUS_LABELS[new Date().getDay()];
-        await resend.emails.send({
+        // Resend reports failures in the result instead of throwing.
+        const { error: sendError } = await resend.emails.send({
           from: FROM,
           to: userEmail,
           subject: `${dayFocus} — ${date}`,
@@ -241,6 +224,8 @@ export async function GET(request: NextRequest) {
             dips: superadminIds.has(portfolio.user_id) ? dipDigest : null,
           }),
         });
+        if (sendError) throw new Error(`Email not sent: ${sendError.message}`);
+        emailed++;
       }
 
       synced++;
@@ -253,5 +238,5 @@ export async function GET(request: NextRequest) {
   // Step 5: price alerts from the Charts page (never blocks the digests above).
   const alerts = await checkPriceAlerts(admin).catch((err) => (console.error("Price alerts failed:", err), null));
 
-  return NextResponse.json({ ok: true, synced, errors, tickers: distinctTickers.length, alerts });
+  return NextResponse.json({ ok: errors === 0, synced, emailed, errors, tickers: distinctTickers.length, alerts });
 }

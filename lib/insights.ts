@@ -262,11 +262,12 @@ Rules: use no figures except those in the data above, and name the specific news
 
 export async function saveInsight(portfolioId: string, insight: PortfolioInsight) {
   const admin = createAdminClient();
-  await admin.from("insights").insert({
+  const { error } = await admin.from("insights").insert({
     portfolio_id: portfolioId,
     content: insight.recommendation,
     market_context: insight as unknown as Record<string, unknown>,
   });
+  if (error) throw new Error(`Saving insight: ${error.message}`);
 }
 
 /**

@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { validateKey, getPortfolio, getCash, tickerDisplay } from "@/lib/t212";
+import { validateKey } from "@/lib/t212";
+import { syncT212Portfolio } from "@/lib/t212-sync";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(request: NextRequest) {
@@ -54,33 +55,8 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const [positions, cash] = await Promise.all([
-      getPortfolio(key, secret),
-      getCash(key, secret),
-    ]);
-
-    const holdingsToUpsert = positions.map((pos) => ({
-      portfolio_id: portfolio.id,
-      ticker: pos.ticker,
-      name: tickerDisplay(pos.ticker),
-      quantity: pos.quantity,
-      avg_buy_price: pos.averagePrice,
-      current_price: pos.currentPrice,
-      last_synced_at: new Date().toISOString(),
-    }));
-
-    if (holdingsToUpsert.length > 0) {
-      await admin
-        .from("holdings")
-        .upsert(holdingsToUpsert, { onConflict: "portfolio_id,ticker" });
-    }
-
-    await admin
-      .from("portfolios")
-      .update({ cash_available: cash.free + cash.invested })
-      .eq("id", portfolio.id);
-
-    return NextResponse.json({ ok: true, portfolioId: portfolio.id, totalValue: cash.invested + cash.free, count: positions.length });
+    const { count } = await syncT212Portfolio(admin, { id: portfolio.id, t212_api_key: key, t212_api_secret: secret });
+    return NextResponse.json({ ok: true, portfolioId: portfolio.id, count });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Unknown error";
     console.error("T212 sync error:", msg);

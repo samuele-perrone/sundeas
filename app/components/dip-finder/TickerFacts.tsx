@@ -30,7 +30,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 /** Right sidebar: the key facts at a glance, then price alerts. */
 export default async function TickerFacts({ sel, alerts }: { sel: Selected; alerts: AlertRow[] }) {
   const london = exchangeFor(sel.raw)?.id === "LSE";
-  const [research, candles] = await Promise.all([london ? Promise.resolve(null) : getCompanyResearch(sel.display), getCandles(sel.av)]);
+  const [research, candles] = await Promise.all([london ? Promise.resolve(null) : getCompanyResearch(sel.display).catch(() => null), getCandles(sel.av)]);
   const c = candles.candles;
   const m = research?.metrics;
   const price = research?.quote?.price ?? c?.[c.length - 1].close ?? null;

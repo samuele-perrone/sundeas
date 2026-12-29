@@ -156,7 +156,7 @@ export default async function TickerRead({
 
       <p className="mt-4 text-xs text-[var(--muted)]">
         Based on {read.newsCount} news items and data as of{" "}
-        {new Date(read.generatedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}. A
+        {new Date(read.generatedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" })}. A
         confirmed dip improves the odds but never guarantees a rise.
       </p>
       <SuggestionDisclaimer />

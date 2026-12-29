@@ -73,7 +73,7 @@ async function newsFor(display: string, raw: string, companyName: string | null)
   const london = exchangeFor(raw)?.id === "LSE";
   const own = london
     ? ((await getConstituentNews(display, ago(7), ago(0))) ?? [])
-    : await fetchCompanyNews(display, ago(7), ago(0));
+    : await fetchCompanyNews(display, ago(7), ago(0), true);
   const market = await fetchMarketNews();
   const name = companyName?.split(/[ ,]/)[0];
   const etfPattern = ETF_CATALOG[display] ? new RegExp(`\\b(?:${ETF_CATALOG[display].news})\\b`, "i") : null;
@@ -196,6 +196,8 @@ Rules: use only the data above; never invent news, events or numbers, and use no
   };
 }
 
+const NO_PRICE = "no price data";
+
 /** Cached per ticker per day (the date is part of the key), so each read costs one AI call a day. */
 export async function getTickerRead(
   display: string,
@@ -204,12 +206,19 @@ export async function getTickerRead(
   newsHint: { signal: Signal; reason: string } | null = null
 ): Promise<TickerRead | { error: string } | null> {
   const day = new Date().toISOString().slice(0, 10);
-  const cached = unstable_cache(() => buildRead(display, av, raw, newsHint), ["ticker-read-v3", display, day, newsHint?.signal ?? "-"], {
+  const cached = unstable_cache(
+    async () => {
+      const read = await buildRead(display, av, raw, newsHint);
+      if (!read) throw new Error(NO_PRICE); // thrown, so a missing price isn't cached all day
+      return read;
+    },
+    ["ticker-read-v3", display, day, newsHint?.signal ?? "-"], {
     revalidate: 86400,
   });
   try {
     return await cached();
   } catch (err) {
+    if (err instanceof Error && err.message === NO_PRICE) return null;
     return { error: err instanceof Error ? err.message : String(err) };
   }
 }

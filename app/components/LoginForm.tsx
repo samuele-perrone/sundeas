@@ -12,7 +12,7 @@ async function browserClient() {
 export default function LoginForm({ next = "/dashboard" }: { next?: string }) {
 
   const [email, setEmail] = useState("");
-  const [magicState, setMagicState] = useState<"idle" | "loading" | "sent">("idle");
+  const [magicState, setMagicState] = useState<"idle" | "loading" | "sent" | "error">("idle");
 
   async function signInWithGoogle() {
     const supabase = await browserClient();
@@ -26,11 +26,11 @@ export default function LoginForm({ next = "/dashboard" }: { next?: string }) {
     e.preventDefault();
     setMagicState("loading");
     const supabase = await browserClient();
-    await supabase.auth.signInWithOtp({
+    const { error } = await supabase.auth.signInWithOtp({
       email,
       options: { emailRedirectTo: `${location.origin}/api/auth/callback?next=${next}` },
     });
-    setMagicState("sent");
+    setMagicState(error ? "error" : "sent");
   }
 
   return (
@@ -81,6 +81,11 @@ export default function LoginForm({ next = "/dashboard" }: { next?: string }) {
           >
             {magicState === "loading" ? "Sending…" : "Send magic link"}
           </button>
+          {magicState === "error" && (
+            <p role="alert" className="text-center text-xs text-red-600 dark:text-red-400">
+              Couldn&apos;t send the link. Wait a minute and try again.
+            </p>
+          )}
         </form>
       )}
     </div>

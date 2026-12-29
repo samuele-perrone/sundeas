@@ -23,10 +23,11 @@ const day = (offset: number) => new Date(Date.now() - offset * 864e5).toISOStrin
 /** Headlines that name the company, newest first, deduped. */
 function relevant(news: NewsArticle[], ticker: string, name: string): NewsArticle[] {
   const word = name.split(/[ .,&]/)[0];
-  const re = new RegExp(`\\b(${ticker}|${word.replace(/[^A-Za-z0-9]/g, "")})\\b`, "i");
+  const byName = new RegExp(`\\b${word.replace(/[^A-Za-z0-9]/g, "")}\\b`, "i");
+  const byTicker = new RegExp(`\\b${ticker}\\b`); // capitals only: COST, not "cost"
   const seen = new Set<string>();
   return news
-    .filter((n) => re.test(n.headline) && !seen.has(n.headline) && seen.add(n.headline))
+    .filter((n) => (byName.test(n.headline) || byTicker.test(n.headline)) && !seen.has(n.headline) && seen.add(n.headline))
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
     .slice(0, 6);
 }

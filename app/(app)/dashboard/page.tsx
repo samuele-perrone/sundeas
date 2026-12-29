@@ -47,13 +47,24 @@ export default async function PortfolioPage() {
 
   const portfolioIds = portfolios.map((p) => p.id);
 
-  const { data: latestInsight } = await supabase
-    .from("insights")
-    .select("market_context, generated_at")
-    .in("portfolio_id", portfolioIds)
-    .order("generated_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  // Latest briefing per portfolio (Trading 212 and manual each get their own).
+  const latestPerPortfolio = (
+    await Promise.all(
+      portfolioIds.map((id) =>
+        supabase
+          .from("insights")
+          .select("market_context, generated_at")
+          .eq("portfolio_id", id)
+          .order("generated_at", { ascending: false })
+          .limit(1)
+          .maybeSingle()
+      )
+    )
+  )
+    .map((r) => r.data)
+    .filter((x) => x !== null)
+    .sort((a, b) => b.generated_at.localeCompare(a.generated_at));
+  const latestInsight = latestPerPortfolio[0] ?? null;
 
   const insight = latestInsight?.market_context as {
     marketContext: string;
@@ -66,7 +77,8 @@ export default async function PortfolioPage() {
   } | null;
 
   // Match on the display form so "VWRP" (AI output) and "VWRPl" (T212 ticker) line up.
-  const signalMap = new Map((insight?.holdingSignals ?? []).map((s) => [displayTicker(s.ticker).toUpperCase(), s]));
+  const allSignals = latestPerPortfolio.flatMap((i) => (i.market_context as { holdingSignals?: HoldingSignal[] } | null)?.holdingSignals ?? []);
+  const signalMap = new Map(allSignals.map((s) => [displayTicker(s.ticker).toUpperCase(), s]));
 
   const { data: holdings } = await supabase
     .from("holdings")
@@ -81,7 +93,7 @@ export default async function PortfolioPage() {
 
   const lastSync = tracked[0]?.last_synced_at
     ? new Date(tracked[0].last_synced_at).toLocaleString("en-GB", {
-        day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
+        day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London",
       })
     : null;
 
@@ -255,7 +267,7 @@ export default async function PortfolioPage() {
       </p>
 
       {/* Your holdings: signal + why it could rise / what could hold it back (same layout as the email) */}
-      {insight?.holdingSignals && insight.holdingSignals.length > 0 && (
+      {allSignals.length > 0 && (
         <section aria-labelledby="your-holdings" className="mt-8 flex flex-col gap-4">
           <h2 id="your-holdings" className="text-base font-semibold text-[var(--foreground)]">
             Your holdings: what could move them
@@ -302,9 +314,9 @@ export default async function PortfolioPage() {
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
             <MarketMovers movers={insight.marketMovers} chartLinks={isSuperadmin} />
             <p className="mt-5 border-t border-[var(--border)] pt-3 text-xs text-[var(--muted)]">
-              Picked by AI from today&apos;s market news (CNBC, Reuters and the largest companies&apos; news feeds). Educational,
-              not financial advice.
+              Picked by AI from today&apos;s market news (CNBC, Reuters and the largest companies&apos; news feeds).
             </p>
+            <SuggestionDisclaimer />
           </div>
         </section>
       )}
@@ -320,7 +332,7 @@ export default async function PortfolioPage() {
               <span className="text-xs text-[var(--muted)]">
                 From the{" "}
                 {new Date(latestInsight.generated_at).toLocaleString("en-GB", {
-                  day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
+                  day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London",
                 })}{" "}
                 briefing · same list as your email
               </span>
@@ -358,7 +370,7 @@ export default async function PortfolioPage() {
             {latestInsight?.generated_at && (
               <span className="text-xs text-[var(--muted)]">
                 {new Date(latestInsight.generated_at).toLocaleString("en-GB", {
-                  day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
+                  day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London",
                 })}
               </span>
             )}

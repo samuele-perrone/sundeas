@@ -57,6 +57,13 @@ export function getCash(apiKey: string, apiSecret?: string) {
   return t212Fetch<T212Cash>(apiKey, '/equity/account/cash', 3, apiSecret)
 }
 
+/** Currency code ("USD", "GBP", "GBX" = pence) for the given tickers, from T212's instrument list. */
+export async function getInstrumentCurrencies(apiKey: string, apiSecret: string | undefined, tickers: string[]) {
+  const list = await t212Fetch<{ ticker: string; currencyCode: string }[]>(apiKey, '/equity/metadata/instruments', 0, apiSecret)
+  const wanted = new Set(tickers)
+  return Object.fromEntries(list.filter((i) => wanted.has(i.ticker)).map((i) => [i.ticker, i.currencyCode]))
+}
+
 /** "VWRP_EQ" → "VWRP", "AAPL_US_EQ" → "AAPL" */
 export function tickerDisplay(ticker: string) {
   return ticker.split('_')[0]

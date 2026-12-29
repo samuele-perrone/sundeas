@@ -1,19 +1,10 @@
 import { displayTicker } from "@/lib/t212";
+import { escapeDeep, safeUrl } from "@/lib/emails/escape";
 import { marketHoursLine } from "@/lib/market-hours";
 import type { DipDigest } from "@/lib/research/dip-digest";
 import type { HoldingSummary, PortfolioInsight, HoldingSignal } from "@/lib/insights";
 
-export function dailyDigestEmail({
-  portfolioName,
-  totalValue,
-  totalPnl,
-  holdings,
-  insight,
-  appUrl,
-  date,
-  focusLabel,
-  dips,
-}: {
+interface DigestInput {
   portfolioName: string;
   totalValue: number;
   totalPnl: number;
@@ -23,7 +14,11 @@ export function dailyDigestEmail({
   date: string;
   focusLabel?: string;
   dips?: DipDigest | null;
-}) {
+}
+
+export function dailyDigestEmail(input: DigestInput) {
+  // Headlines and AI text are untrusted: escape everything once, before any of it reaches the HTML.
+  const { portfolioName, totalValue, totalPnl, holdings, insight, appUrl, date, focusLabel, dips } = escapeDeep(input);
   const pnlSign = totalPnl >= 0 ? "+" : "−";
   const pnlColour = totalPnl >= 0 ? "#059669" : "#dc2626";
 
@@ -149,7 +144,7 @@ export function dailyDigestEmail({
           <p style="margin:0 0 4px;font-size:11px;font-weight:700;color:#1e3a8a;text-transform:uppercase;letter-spacing:.08em;">Market movers: today's biggest stories</p>
           <p style="margin:0 0 16px;font-size:12px;color:#5b6b82;">From across the market, including companies you don't own</p>
           ${moverItems}
-          <p style="margin:0;font-size:11px;color:#5b6b82;">Picked by AI from today's market news. Educational, not financial advice.</p>
+          <p style="margin:0;font-size:11px;color:#5b6b82;">Picked by AI from today's market news. This is not financial advice. Past performance is not a guarantee of future results.</p>
         </td></tr>
 
         <!-- Spacer -->
@@ -275,7 +270,7 @@ function moverHtml(m: NonNullable<PortfolioInsight["marketMovers"]>[number], ind
   return `
           <div style="margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid #e1e7f0;">
             <p style="margin:0 0 4px;font-size:15px;font-weight:700;color:#0b1730;">${index}. ${m.title}</p>
-            <p style="margin:0 0 8px;font-size:12px;color:#5b6b82;"><a href="${m.url}" style="color:#5b6b82;">${m.headline}</a> · ${m.source} · ${when}</p>
+            <p style="margin:0 0 8px;font-size:12px;color:#5b6b82;"><a href="${safeUrl(m.url)}" style="color:#5b6b82;">${m.headline}</a> · ${m.source} · ${when}</p>
             <p style="margin:0;font-size:13px;line-height:1.6;color:#0b1730;"><strong>Why it matters:</strong> ${m.whyItMatters}</p>
             ${m.relevantToYou ? `<p style="margin:6px 0 0;font-size:13px;line-height:1.6;color:#0b1730;"><strong>Why it matters to you:</strong> ${m.relevantToYou}</p>` : ""}
             ${chips ? `<div style="margin-top:8px;">${chips}</div>` : ""}

@@ -33,7 +33,8 @@ interface FinnhubNewsItem {
 export async function fetchCompanyNews(
   symbol: string,
   fromDate: string,
-  toDate: string
+  toDate: string,
+  strict = false // throw instead of returning [], for results that get cached
 ): Promise<NewsArticle[]> {
   try {
     const data = await finnhubFetch<FinnhubNewsItem[]>("/company-news", {
@@ -52,6 +53,7 @@ export async function fetchCompanyNews(
         publishedAt: new Date(item.datetime * 1000).toISOString(),
       }));
   } catch (err) {
+    if (strict) throw err;
     console.error(`Finnhub news failed for ${symbol}:`, err);
     return [];
   }
@@ -114,8 +116,11 @@ export async function fetchMarketNews(category: "general" | "merger" = "general"
 async function safe<T>(path: string, params: Record<string, string>): Promise<T | null> {
   try {
     return await finnhubFetch<T>(path, params);
-  } catch {
-    return null; // 403 for non-US / premium data, or a network error
+  } catch (err) {
+    // 403 = not on the free tier / not a US listing. Anything else (rate limit, network) is thrown,
+    // so a temporary failure is never cached as "no data".
+    if (err instanceof Error && err.message.startsWith("Finnhub 403")) return null;
+    throw err;
   }
 }
 

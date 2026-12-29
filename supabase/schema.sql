@@ -18,13 +18,13 @@ create table if not exists profiles (
   display_name text,
   onboarding_completed boolean not null default false,
   risk_profile jsonb,        -- answers from the yes/no onboarding wizard
+  role text not null default 'user' check (role in ('user', 'superadmin')),
   created_at timestamptz not null default now()
 );
 
 alter table profiles enable row level security;
 create policy "Users can read own profile" on profiles for select using (auth.uid() = id);
 create policy "Users can update own profile" on profiles for update using (auth.uid() = id);
-create policy "Users can insert own profile" on profiles for insert with check (auth.uid() = id);
 
 -- Auto-create profile on sign up
 create or replace function handle_new_user()
@@ -159,8 +159,7 @@ create table if not exists insights (
 alter table insights enable row level security;
 create policy "Users can read own insights" on insights for select
   using (portfolio_id in (select id from portfolios where user_id = auth.uid()));
-create policy "Service role can insert insights" on insights for insert
-  with check (true);  -- restricted to service role via RLS bypass in edge function
+-- No insert policy: only the cron job writes insights, with the service role (which bypasses RLS).
 
 -- ============================================================
 -- Price alerts (Charts page, superadmin-only for now)
@@ -188,3 +187,30 @@ create policy "Users read own alerts" on price_alerts for select using (auth.uid
 create policy "Users create own alerts" on price_alerts for insert with check (auth.uid() = user_id);
 create policy "Users update own alerts" on price_alerts for update using (auth.uid() = user_id);
 create policy "Users delete own alerts" on price_alerts for delete using (auth.uid() = user_id);
+
+-- ============================================================
+-- Dip finder results (written by /api/dip-scan and /api/dip-signals with the service role;
+-- read server-side after the superadmin check, so no user-facing policies)
+-- ============================================================
+
+create table if not exists dip_scans (
+  scanned_on date not null,
+  ticker text not null,
+  name text not null,
+  data jsonb not null,
+  created_at timestamptz not null default now(),
+  primary key (scanned_on, ticker)
+);
+alter table dip_scans enable row level security;
+
+-- ============================================================
+-- Column and write permissions (applied 2026-12-29)
+-- ============================================================
+
+-- Users must not be able to change their own role; the app writes profiles with the service role.
+revoke insert, update, delete, truncate on profiles from anon, authenticated;
+grant update (display_name) on profiles to authenticated;
+revoke insert, update, delete, truncate on insights from anon, authenticated;
+-- Trading 212 credentials are server-side only.
+revoke select on portfolios from anon, authenticated;
+grant select (id, user_id, name, source, cash_available, created_at) on portfolios to authenticated;

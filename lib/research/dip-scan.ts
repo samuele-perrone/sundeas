@@ -49,7 +49,11 @@ export async function runDipScan(admin: SupabaseClient): Promise<{ scanned: numb
 
   for (const [ticker, name] of Object.entries(UNIVERSE)) {
     const started = Date.now();
-    const r = await fetchDipBasics(ticker); // 3 Finnhub calls in parallel
+    // 3 Finnhub calls in parallel; one ticker failing mustn't stop the scan.
+    const r = await fetchDipBasics(ticker).catch((err) => {
+      console.error(`Dip scan: ${ticker} failed:`, err);
+      return { quote: null, metrics: null, analysts: [] };
+    });
     const m = r.metrics;
     const price = r.quote?.price;
     if (!price || !m?.high52w || !m?.low52w) {

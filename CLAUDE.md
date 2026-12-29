@@ -30,7 +30,11 @@ Sundeas (brand name — no ".AI") is a portfolio tracking and insights platform.
 
 - `lib/supabase/server.ts` — cookie-based client for Server Components and Route Handlers
 - `lib/supabase/client.ts` — browser client for Client Components
-- `lib/supabase/admin.ts` — service-role client, only in cron routes (`/api/sync-portfolios`)
+- `lib/supabase/admin.ts` — service-role client: cron routes, Trading 212 connect/sync, and the Dip finder page after its superadmin check
+
+Permissions: users can't write `profiles` (except `display_name`) or `insights`, and can't read `portfolios.t212_api_key/secret` — so never `select("*")` on `portfolios` with a user client. Column grants are at the end of `supabase/schema.sql`.
+
+Trading 212 sync has one path, `lib/t212-sync.ts` (connect, Sync button, cron): prices are stored **in GBP** (currency from T212's instrument list, rate from Alpha Vantage), closed positions are deleted, `cash_available` is uninvested cash only.
 
 ### Auth
 
@@ -67,7 +71,7 @@ TrendSpider-style chart reading, visible only to profiles with `role = 'superadm
 
 ### Market movers (`lib/research/market-movers.ts`)
 
-The daily briefing's market-wide stories, so the user hears about companies they don't hold (e.g. Apple–Micron). The sync gathers candidates once (Finnhub general + merger feeds, plus the last 2 days of the 8 mega caps' and US holdings' company feeds, deduped, newest 90), then Opus picks 5–8 per portfolio by number (no invented headlines/links) with why it matters, affected companies (+impact) and "why it matters to you". Stored on the insight as `marketMovers`; rendered by `app/components/MarketMovers.tsx` (dashboard; company chips link to `/charts` for superadmins) and `moverHtml()` in the email.
+The daily briefing's market-wide stories, so the user hears about companies they don't hold (e.g. Apple–Micron). The sync gathers candidates once (Finnhub general + merger feeds, plus the last 2 days of the 8 mega caps' and US holdings' company feeds, deduped, newest 90), then Opus picks 5–8 per portfolio by number (no invented headlines/links) with why it matters, affected companies (+impact) and "why it matters to you". Stored on the insight as `marketMovers`; rendered by `app/components/MarketMovers.tsx` (dashboard; company chips link to `/dip-finder` for superadmins) and `moverHtml()` in the email.
 
 ### Market data (`lib/market-data.ts`)
 
@@ -81,7 +85,7 @@ Free tiers only: Finnhub = US company news; Alpha Vantage = daily prices (London
 | `/api/dip-signals` | 07:45 UTC Tue–Sat — news signal for each dip (one AI call) |
 | `/api/sync-portfolios` | Daily 08:00 UTC — the only place insights/signals are generated; emails each portfolio owner |
 
-Secured with `Authorization: Bearer $CRON_SECRET`.
+Secured with `Authorization: Bearer $CRON_SECRET` via `isCronRequest()` (`lib/auth/cron.ts`). `/api/sync-portfolios?email=0` runs without sending emails. Email HTML: everything passes through `escapeDeep()`; Resend returns errors instead of throwing, so check `error`.
 
 ### Key env vars
 

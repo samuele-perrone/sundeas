@@ -24,7 +24,7 @@ export default function MarketMovers({ movers, chartLinks }: { movers: MarketMov
             <a href={m.url} target="_blank" rel="noopener noreferrer" className="underline decoration-[var(--border)] underline-offset-2 hover:text-[var(--accent)]">
               {m.headline}
             </a>{" "}
-            · {m.source} · {new Date(m.publishedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+            · {m.source} · {new Date(m.publishedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" })}
           </p>
           <p className="mt-2 text-[15px] leading-relaxed text-[var(--foreground)]">
             <strong className="font-bold">Why it matters:</strong> {m.whyItMatters}
