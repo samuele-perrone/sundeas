@@ -44,15 +44,18 @@ export function describe(days: Day[]): string[] {
 
   if (n > 504) {
     const held = c.slice(0, -252).map((x, i) => pct(x, c[i + 252]));
-    lines.push(`Held for any 1 year in this period: ended higher ${((held.filter((x) => x > 0).length / held.length) * 100).toFixed(0)}% of the time; worst ${f(Math.min(...held))}, best ${f(Math.max(...held))}`);
-    // What happened after earlier days at a similar distance below the yearly high.
+    lines.push(`Held for any 1 year in this period: ended higher ${((held.filter((x) => x > 0).length / held.length) * 100).toFixed(0)}% of the time; worst ${f(Math.min(...held))}, best ${f(Math.max(...held))} (only 5 years of overlapping periods, so it mostly reflects how these years went)`);
+    // Earlier times it was about this far below its yearly high. Each occasion counts once (the next starts
+    // after the 3 months are over): counting every day would make a few drops look like strong evidence.
     const after: number[] = [];
     for (let i = 251; i + 63 < n; i++) {
       const d = -pct(Math.max(...c.slice(i - 251, i + 1)), c[i]);
-      if (Math.abs(d - below) <= Math.max(2, below * 0.2)) after.push(pct(c[i], c[i + 63]));
+      if (Math.abs(d - below) > Math.max(2, below * 0.2)) continue;
+      after.push(pct(c[i], c[i + 63]));
+      i += 62;
     }
-    if (after.length >= 40) {
-      lines.push(`On the ${after.length} past days it was about this far below its 1-year high, it was higher 3 months later ${((after.filter((x) => x > 0).length / after.length) * 100).toFixed(0)}% of the time, average ${f(after.reduce((s, x) => s + x, 0) / after.length)} (overlapping periods, so weak evidence)`);
+    if (after.length >= 3) {
+      lines.push(`Separate past occasions it was about this far below its 1-year high: ${after.length}; it was higher 3 months later on ${after.filter((x) => x > 0).length} of them (a small sample, so weak evidence)`);
     }
   }
   return lines;
