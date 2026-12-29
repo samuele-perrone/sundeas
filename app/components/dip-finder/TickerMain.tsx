@@ -4,6 +4,7 @@ import TickerRead, { TickerReadSkeleton } from "@/app/components/charts/TickerRe
 import Advanced from "@/app/components/dip-finder/Advanced";
 import { analyze } from "@/lib/technical/analysis";
 import { getCandles } from "@/lib/technical/candles";
+import type { Signal } from "@/lib/research/signals";
 
 export interface Selected {
   display: string; // "MU", "VWRP"
@@ -16,7 +17,15 @@ const MIN_BARS = 40;
 const money = (n: number) => n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** The middle column: is it worth buying on this dip, the simple chart, and the trader's view. */
-export default async function TickerMain({ sel, alertLevels }: { sel: Selected; alertLevels: { level: number; direction: "above" | "below" }[] }) {
+export default async function TickerMain({
+  sel,
+  alertLevels,
+  newsHint = null,
+}: {
+  sel: Selected;
+  alertLevels: { level: number; direction: "above" | "below" }[];
+  newsHint?: { signal: Signal; reason: string } | null;
+}) {
   const r = await getCandles(sel.av);
   const c = r.candles;
   const analysis = c && c.length >= MIN_BARS ? analyze(c) : null;
@@ -31,7 +40,7 @@ export default async function TickerMain({ sel, alertLevels }: { sel: Selected; 
       </div>
 
       <Suspense key={sel.display} fallback={<TickerReadSkeleton display={sel.display} />}>
-        <TickerRead display={sel.display} av={sel.av} raw={sel.raw} />
+        <TickerRead display={sel.display} av={sel.av} raw={sel.raw} newsHint={newsHint} />
       </Suspense>
 
       {c ? (

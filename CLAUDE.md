@@ -56,6 +56,8 @@ Model `claude-opus-5-5` at effort `medium` (constants `MODEL` / `EFFORT`), three
 
 ### Dip finder page (`/dip-finder`, superadmin-only; `/charts` redirects)
 
+**Two signals per company, everywhere (list, company check, email):** **News** (Buy/Sell/Neutral: Opus reads each dip's last 3 days of headlines in one batch call, cron `/api/dip-signals` 07:45 UTC Tue–Sat, stored on the `dip_scans` row as `newsSignal`/`newsReason`) and **Price trend** (rules in `lib/research/signals.ts`: this week's move + distance from the yearly low, stored as `trend`/`trendReason`). `combine()` → both Buy = worth a closer look, mixed = wait, both Sell = avoid; the list is sorted that way. The company check (`getTickerRead`) gets the morning news signal as `newsHint` so it agrees with the list. UI: `app/components/dip-finder/Signals.tsx`.
+
 **Audience: a software engineer with no finance background.** Keep everything in plain English (no "52-week", "support", "MACD" outside the Advanced section): what's shown up front is the dip list, the "Is X worth buying on this dip?" checklist and news, a one-line price chart (`SimpleChart`), and price alerts. The full trader's chart, patterns and backtest sit in a closed "Advanced (for traders)" section. Only the selected ticker's prices are fetched. Layout: three columns from `lg` (1024px, incl. tablet landscape) — left sidebar (search, your stocks, today's drops), middle (`TickerMain`: dip check + simple chart + Advanced), right sidebar (`TickerFacts`: facts at a glance + alerts); sidebars are sticky. Middle and right panels stream under `<Suspense key={ticker}>` so clicks are soft navigations without a page reload; search uses `router.push`. Finnhub research is cached 1h (`lib/research/research-cache.ts`) and shared by the facts panel and the dip check.
 
 
@@ -75,6 +77,8 @@ Free tiers only: Finnhub = US company news; Alpha Vantage = daily prices (London
 
 | Route | Schedule (UTC) |
 |---|---|
+| `/api/dip-scan` | 07:30 UTC Tue–Sat — price scan of ~47 US stocks + price-trend signal |
+| `/api/dip-signals` | 07:45 UTC Tue–Sat — news signal for each dip (one AI call) |
 | `/api/sync-portfolios` | Daily 08:00 UTC — the only place insights/signals are generated; emails each portfolio owner |
 
 Secured with `Authorization: Bearer $CRON_SECRET`.

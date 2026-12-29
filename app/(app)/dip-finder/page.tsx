@@ -5,6 +5,8 @@ import SuggestionDisclaimer from "@/app/components/SuggestionDisclaimer";
 import TickerFacts, { TickerFactsSkeleton, type AlertRow } from "@/app/components/dip-finder/TickerFacts";
 import TickerMain, { TickerMainSkeleton, type Selected } from "@/app/components/dip-finder/TickerMain";
 import TickerSearch from "@/app/components/dip-finder/TickerSearch";
+import { OVERALL_STYLE, SignalPill, SignalsLegend } from "@/app/components/dip-finder/Signals";
+import { combine, type Signal } from "@/lib/research/signals";
 import { getSuperadmin } from "@/lib/auth/superadmin";
 import { DIP_THRESHOLD } from "@/lib/research/dip";
 import { UNIVERSE, type DipScanRow } from "@/lib/research/dip-scan";
@@ -45,12 +47,15 @@ export default async function DipFinderPage({ searchParams }: { searchParams: Pr
     ? await service.from("dip_scans").select("data").eq("scanned_on", lastScan.scanned_on)
     : { data: [] as { data: DipScanRow }[] };
 
-  const rank = (r: DipScanRow) => (r.preVerdict === "avoid" ? 2 : r.stillFalling ? 1 : 0);
+  // Rows scanned before the price-trend signal existed fall back to the old status.
+  const trendOf = (d: DipScanRow): Signal => d.trend ?? (d.preVerdict === "avoid" ? "sell" : d.stillFalling ? "neutral" : "buy");
+  const ORDER = { "both-buy": 0, mixed: 1, pending: 2, "both-sell": 3 } as const;
+  const rank = (d: DipScanRow) => ORDER[combine(d.newsSignal ?? null, trendOf(d)).overall];
   const dips = (scanRows ?? [])
     .map((r) => r.data as DipScanRow)
     .filter((r) => r.drawdownPct >= DIP_THRESHOLD)
     .sort((a, b) => rank(a) - rank(b) || b.drawdownPct - a.drawdownPct)
-    .slice(0, 15);
+    .slice(0, 20);
 
   // Your stocks: holdings and the latest briefing's potential buys.
   const ideas = ((latest?.market_context as { suggestions?: { exampleTicker?: string | null }[] } | null)?.suggestions ?? [])
@@ -70,17 +75,15 @@ export default async function DipFinderPage({ searchParams }: { searchParams: Pr
   const selected: Selected | null = typed ? pick(typed) : dips[0] ? pick(dips[0].ticker) : list[0] ?? null;
   if (selected && !selected.name && UNIVERSE[selected.display]) selected.name = UNIVERSE[selected.display];
 
+  // The morning news signal for the selected company, so the list and the check agree.
+  const selRow = selected ? (scanRows ?? []).map((r) => r.data as DipScanRow).find((d) => d.ticker === selected.display) : undefined;
+  const newsHint = selRow?.newsSignal ? { signal: selRow.newsSignal, reason: selRow.newsReason ?? "" } : null;
+
   const alertRows = (alerts ?? []) as AlertRow[];
   const alertLevels = alertRows
     .filter((a) => a.active && a.ticker === selected?.display)
     .map((a) => ({ level: Number(a.level), direction: a.direction }));
 
-  const statusOf = (d: DipScanRow) =>
-    d.preVerdict === "avoid"
-      ? { text: "Still falling", cls: "bg-red-100 text-red-800 dark:bg-red-400/15 dark:text-red-300" }
-      : d.stillFalling
-        ? { text: "Not recovering yet", cls: "bg-amber-100 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300" }
-        : { text: "Starting to recover", cls: "bg-emerald-100 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-300" };
 
   const chip = (s: Selected) => (
     <Link
@@ -104,12 +107,16 @@ export default async function DipFinderPage({ searchParams }: { searchParams: Pr
                 companies 15%+ below their 1-year high
               </p>
             )}
+            <div className="mt-2 rounded-lg bg-[var(--background)] p-2.5">
+              <SignalsLegend />
+            </div>
             {dips.length === 0 ? (
               <p className="mt-2 text-sm text-[var(--muted)]">{lastScan ? "No big drops today." : "The first scan runs at 07:30 UK time on the next weekday."}</p>
             ) : (
               <ul className="mt-2 flex flex-col">
                 {dips.map((d) => {
-                  const st = statusOf(d);
+                  const trend = trendOf(d);
+                  const c = combine(d.newsSignal ?? null, trend);
                   const active = d.ticker === selected?.display;
                   return (
                     <li key={d.ticker}>
@@ -122,13 +129,14 @@ export default async function DipFinderPage({ searchParams }: { searchParams: Pr
                           <span className="truncate font-semibold text-[var(--foreground)]">{d.name}</span>
                           <span className="shrink-0 text-sm font-semibold text-[var(--foreground)]">−{d.drawdownPct.toFixed(0)}%</span>
                         </span>
-                        <span className="flex items-center justify-between gap-2">
-                          <span className="text-xs text-[var(--muted)]">
-                            {d.ticker}
-                            {d.revenueGrowthYoY != null && ` · sales ${d.revenueGrowthYoY >= 0 ? "+" : "−"}${Math.abs(d.revenueGrowthYoY).toFixed(0)}%`}
-                          </span>
-                          <span className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold ${st.cls}`}>{st.text}</span>
+                        <span className="text-xs text-[var(--muted)]">
+                          {d.ticker} · {d.drawdownPct.toFixed(0)}% below its 1-year high
                         </span>
+                        <span className="flex flex-wrap items-center gap-1.5">
+                          <SignalPill label="News" signal={d.newsSignal ?? null} />
+                          <SignalPill label="Price" signal={trend} />
+                        </span>
+                        <span className={`rounded-md border px-2 py-1 text-xs font-semibold ${OVERALL_STYLE[c.overall]}`}>{c.label}</span>
                       </Link>
                     </li>
                   );
@@ -162,13 +170,13 @@ export default async function DipFinderPage({ searchParams }: { searchParams: Pr
           {/* Today's drops: always open from 1024px up; folds away on phones once a company is picked */}
           <details open={!typed} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 lg:hidden">
             <summary className="cursor-pointer text-sm font-semibold text-[var(--foreground)]">
-              Today&apos;s biggest drops <span className="font-normal text-[var(--muted)]">({dips.length})</span>
+              Today&apos;s dips <span className="font-normal text-[var(--muted)]">({dips.length})</span>
             </summary>
             {dropsList}
           </details>
           <section aria-labelledby="drops-title" className="hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 lg:block">
             <h2 id="drops-title" className="text-sm font-semibold text-[var(--foreground)]">
-              Today&apos;s biggest drops <span className="font-normal text-[var(--muted)]">({dips.length})</span>
+              Today&apos;s dips <span className="font-normal text-[var(--muted)]">({dips.length})</span>
             </h2>
             {dropsList}
           </section>
@@ -178,7 +186,7 @@ export default async function DipFinderPage({ searchParams }: { searchParams: Pr
         <main className="min-w-0">
           {selected ? (
             <Suspense key={selected.display} fallback={<TickerMainSkeleton display={selected.name ?? selected.display} />}>
-              <TickerMain sel={selected} alertLevels={alertLevels} />
+              <TickerMain sel={selected} alertLevels={alertLevels} newsHint={newsHint} />
             </Suspense>
           ) : (
             <p className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 text-sm text-[var(--muted)]">

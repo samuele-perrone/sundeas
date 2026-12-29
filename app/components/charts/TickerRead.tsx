@@ -1,6 +1,8 @@
 import SuggestionDisclaimer from "@/app/components/SuggestionDisclaimer";
 import type { CheckStatus, DipVerdict } from "@/lib/research/dip";
 import { getTickerRead } from "@/lib/research/read";
+import { SignalsLegend, SignalsPanel } from "@/app/components/dip-finder/Signals";
+import type { Signal } from "@/lib/research/signals";
 
 const VERDICT: Record<DipVerdict, { box: string; title: string }> = {
   confirmed: { box: "border-emerald-500/40 bg-emerald-50 dark:bg-emerald-400/10", title: "text-emerald-800 dark:text-emerald-300" },
@@ -23,8 +25,18 @@ const IMPACT: Record<string, string> = {
 };
 
 /** "Is this dip worth buying?" — streams in under a Suspense boundary while the rest of the page shows. */
-export default async function TickerRead({ display, av, raw }: { display: string; av: string; raw: string }) {
-  const read = await getTickerRead(display, av, raw);
+export default async function TickerRead({
+  display,
+  av,
+  raw,
+  newsHint = null,
+}: {
+  display: string;
+  av: string;
+  raw: string;
+  newsHint?: { signal: Signal; reason: string } | null;
+}) {
+  const read = await getTickerRead(display, av, raw, newsHint);
   if (!read) {
     return (
       <section className="mb-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 text-sm text-[var(--muted)]">
@@ -48,27 +60,17 @@ export default async function TickerRead({ display, av, raw }: { display: string
         Is {display} worth buying on this dip?
       </h2>
 
-      <div className={`mt-3 rounded-xl border p-4 ${v.box}`}>
-        <p className={`text-xl font-bold ${v.title}`}>{dip.title}</p>
-        <p className="mt-1 text-[15px] leading-relaxed text-[var(--foreground)]">{dip.explanation}</p>
+      <div className="mt-3">
+        <SignalsPanel
+          news={read.signals.news}
+          newsReason={newsHint?.reason || read.summary.split(/(?<=[.!?])\s/)[0] || null}
+          trend={read.signals.trend}
+          trendReason={read.signals.trendReason}
+        />
+        <div className="mt-2">
+          <SignalsLegend />
+        </div>
       </div>
-
-      <ul className="mt-4 flex flex-col gap-3">
-        {dip.checks.map((c) => (
-          <li key={c.id} className="flex gap-3">
-            <span
-              aria-label={MARK[c.status].label}
-              className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-sm font-bold ${MARK[c.status].className}`}
-            >
-              {MARK[c.status].sign}
-            </span>
-            <div>
-              <p className="text-[15px] font-semibold text-[var(--foreground)]">{c.question}</p>
-              <p className="text-[15px] leading-relaxed text-[var(--muted)]">{c.answer}</p>
-            </div>
-          </li>
-        ))}
-      </ul>
 
       {dip.redFlags.length > 0 && (
         <div className="mt-4 rounded-xl border border-red-500/30 bg-red-50 p-4 dark:bg-red-400/10">
@@ -123,6 +125,34 @@ export default async function TickerRead({ display, av, raw }: { display: string
           </ol>
         </div>
       )}
+
+      <details className="mt-5 border-t border-[var(--border)] pt-4">
+        <summary className="cursor-pointer text-sm font-bold text-[var(--foreground)]">The full checklist (price drop, growth, analysts)</summary>
+        <div className="mt-3">
+      <div className={`rounded-xl border p-4 ${v.box}`}>
+        <p className={`text-xl font-bold ${v.title}`}>{dip.title}</p>
+        <p className="mt-1 text-[15px] leading-relaxed text-[var(--foreground)]">{dip.explanation}</p>
+      </div>
+
+      <ul className="mt-4 flex flex-col gap-3">
+        {dip.checks.map((c) => (
+          <li key={c.id} className="flex gap-3">
+            <span
+              aria-label={MARK[c.status].label}
+              className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-sm font-bold ${MARK[c.status].className}`}
+            >
+              {MARK[c.status].sign}
+            </span>
+            <div>
+              <p className="text-[15px] font-semibold text-[var(--foreground)]">{c.question}</p>
+              <p className="text-[15px] leading-relaxed text-[var(--muted)]">{c.answer}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+
+        </div>
+      </details>
 
       <p className="mt-4 text-xs text-[var(--muted)]">
         Based on {read.newsCount} news items and data as of{" "}

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchDipBasics } from "@/lib/finnhub";
 import { dipCheck, DIP_THRESHOLD, type DipVerdict } from "@/lib/research/dip";
+import { trendSignal, type Signal } from "@/lib/research/signals";
 
 /**
  * Daily dip finder: checks a list of well-known US stocks for big drops, using Finnhub only
@@ -33,6 +34,10 @@ export interface DipScanRow {
   earningsDate: string | null;
   preVerdict: DipVerdict; // before the news check
   stillFalling: boolean;
+  trend?: Signal; // price-trend signal (rules)
+  trendReason?: string;
+  newsSignal?: Signal; // news signal, added by /api/dip-signals at 07:45
+  newsReason?: string;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -81,6 +86,10 @@ export async function runDipScan(admin: SupabaseClient): Promise<{ scanned: numb
         earningsDate: null, // looked up in the full check on the Charts page
         preVerdict: pre.verdict,
         stillFalling: pre.checks.find((c) => c.id === "stopped")?.status !== "pass",
+        ...(() => {
+          const t = trendSignal({ price, low: m.low52w!, dayChangePct: r.quote?.dayChangePct ?? null, return5d: m.return5d });
+          return { trend: t.signal, trendReason: t.reason };
+        })(),
       });
     }
     // Finnhub free tier: 60 calls/minute; each ticker uses 3, so pace at ~19 tickers a minute (~2.5 min total).

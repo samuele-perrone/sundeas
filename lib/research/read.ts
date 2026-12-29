@@ -11,6 +11,7 @@ import { exchangeFor } from "@/lib/market-hours";
 import { analyze, type Analysis } from "@/lib/technical/analysis";
 import type { Candle } from "@/lib/technical/indicators";
 import { dipCheck, type DipResult } from "@/lib/research/dip";
+import { fromNewsTone, toNewsTone, trendSignal, type Signal } from "@/lib/research/signals";
 import { getCandles } from "@/lib/technical/candles";
 
 /**
@@ -33,6 +34,8 @@ export interface ReadDriver {
 export interface TickerRead {
   dip: DipResult;
   newsTone: "positive" | "negative" | "mixed" | "none";
+  /** The two signals shown at the top: news (from the morning read when there is one) and price trend. */
+  signals: { news: Signal; trend: Signal; trendReason: string };
   summary: string;
   drivers: ReadDriver[];
   upside: string;
@@ -103,7 +106,8 @@ function researchBlock(r: CompanyResearch | null): string {
   return lines.join("\n");
 }
 
-async function buildRead(display: string, av: string, raw: string): Promise<TickerRead | null> {
+/** `newsHint`: the news signal from the morning dip list, so the list and this check agree. */
+async function buildRead(display: string, av: string, raw: string, newsHint: { signal: Signal; reason: string } | null): Promise<TickerRead | null> {
   const london = exchangeFor(raw)?.id === "LSE";
   const [candleResult, research] = await Promise.all([getCandles(av), london ? Promise.resolve(null) : getCompanyResearch(display)]);
   const c: Candle[] | null = candleResult.candles && candleResult.candles.length >= 40 ? candleResult.candles : null;
@@ -150,7 +154,7 @@ async function buildRead(display: string, av: string, raw: string): Promise<Tick
 
 WHERE THE PRICE IS: ${pre.checks.map((x) => `${x.question} ${x.answer}`).join(" ")}
 ${pre.redFlags.length ? `Red flags: ${pre.redFlags.join(" ")}` : ""}
-
+${newsHint ? `\nThis morning's quick read of the headlines rated the news "${newsHint.signal}" for the share price (${newsHint.reason}). Use newsTone "${toNewsTone(newsHint.signal)}" and write consistently with it, unless the news below clearly says otherwise.\n` : ""}
 COMPANY DATA:
 ${researchBlock(research)}
 
@@ -171,9 +175,11 @@ Rules: use only the data above; never invent news, events or numbers, and use no
     v.summary, v.upside, v.risks, v.watch, ...v.drivers.map((d) => d.why),
   ]);
   const clean = (t: string) => dropSentencesWith(t, unsourced);
+  const trend = trendSignal(dipInputs);
   return {
     dip: dipCheck({ ...dipInputs, newsTone: value.newsTone }),
     newsTone: value.newsTone,
+    signals: { news: fromNewsTone(value.newsTone) ?? "neutral", trend: trend.signal, trendReason: trend.reason },
     summary: clean(value.summary),
     drivers: value.drivers
       .filter((d) => d.newsId >= 1 && d.newsId <= news.length) // only real items from the list
@@ -191,9 +197,16 @@ Rules: use only the data above; never invent news, events or numbers, and use no
 }
 
 /** Cached per ticker per day (the date is part of the key), so each read costs one AI call a day. */
-export async function getTickerRead(display: string, av: string, raw: string): Promise<TickerRead | { error: string } | null> {
+export async function getTickerRead(
+  display: string,
+  av: string,
+  raw: string,
+  newsHint: { signal: Signal; reason: string } | null = null
+): Promise<TickerRead | { error: string } | null> {
   const day = new Date().toISOString().slice(0, 10);
-  const cached = unstable_cache(() => buildRead(display, av, raw), ["ticker-read-v2", display, day], { revalidate: 86400 });
+  const cached = unstable_cache(() => buildRead(display, av, raw, newsHint), ["ticker-read-v3", display, day, newsHint?.signal ?? "-"], {
+    revalidate: 86400,
+  });
   try {
     return await cached();
   } catch (err) {

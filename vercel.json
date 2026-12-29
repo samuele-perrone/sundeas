@@ -7,6 +7,10 @@
     {
       "path": "/api/dip-scan",
       "schedule": "30 7 * * 2-6"
+    },
+    {
+      "path": "/api/dip-signals",
+      "schedule": "45 7 * * 2-6"
     }
   ]
 }

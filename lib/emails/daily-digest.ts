@@ -159,7 +159,7 @@ export function dailyDigestEmail({
         ${dips && (dips.items.length || dips.stillFalling.length) ? `
         <tr><td style="background:#fff;border:1px solid #e1e7f0;border-radius:16px;padding:24px 28px;">
           <p style="margin:0 0 4px;font-size:11px;font-weight:700;color:#1e3a8a;text-transform:uppercase;letter-spacing:.08em;">Dip finder: big drops worth a look</p>
-          <p style="margin:0 0 16px;font-size:12px;color:#5b6b82;">Well-known companies well below their 1-year high that are starting to recover, checked against the news</p>
+          <p style="margin:0 0 16px;font-size:12px;color:#5b6b82;">Two signals per company: <strong>News</strong> and <strong>Price trend</strong>. Both Buy = worth a closer look · mixed = wait · both Sell = avoid.</p>
           ${dips.items.map((d, i) => dipItemHtml(d, i + 1, appUrl)).join("")}
           ${dips.stillFalling.length ? `<p style="margin:0 0 12px;font-size:13px;line-height:1.6;color:#0b1730;"><strong>Still falling, avoid for now:</strong> ${dips.stillFalling.map((d) => `${d.name} (${d.ticker}, ${d.drawdownPct.toFixed(0)}% below its high)`).join(", ")}.</p>` : ""}
           <p style="margin:0;font-size:11px;color:#5b6b82;">A dip that passes the checks is a good sign, not a guarantee. This is not financial advice. Past performance is not a guarantee of future results.</p>
@@ -298,10 +298,22 @@ function dipItemHtml(d: DipDigest["items"][number], index: number, appUrl: strin
           <div style="margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid #e1e7f0;">
             <p style="margin:0 0 4px;font-size:15px;font-weight:700;color:#0b1730;">${index}. ${d.name} <span style="font-weight:400;color:#5b6b82;">${d.ticker}</span></p>
             <p style="margin:0 0 8px;font-size:13px;color:#0b1730;"><strong>${d.drawdownPct.toFixed(0)}% cheaper</strong> than its 1-year high<span style="color:#5b6b82;">${growth}</span></p>
-            <p style="margin:0 0 6px;"><span style="display:inline-block;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:700;background:${st.bg};color:${st.color};">${d.title}</span></p>
-            <p style="margin:0;font-size:13px;line-height:1.6;color:#5b6b82;">${d.explanation}</p>
+            <p style="margin:0 0 6px;font-size:14px;font-weight:700;color:#0b1730;">${d.overallLabel}</p>
+            <p style="margin:0 0 4px;font-size:13px;line-height:1.6;color:#0b1730;">${sig("News", d.news)} ${d.newsReason ?? ""}</p>
+            <p style="margin:0 0 6px;font-size:13px;line-height:1.6;color:#0b1730;">${sig("Price trend", d.trend)} ${d.trendReason}</p>
+            <p style="margin:0;font-size:12px;line-height:1.6;color:#5b6b82;"><span style="display:inline-block;padding:1px 6px;border-radius:4px;font-weight:700;background:${st.bg};color:${st.color};">${d.title}</span> ${d.explanation}</p>
             ${d.upside ? `<p style="margin:8px 0 0;font-size:13px;line-height:1.6;color:#0b1730;"><strong>Why it could rise:</strong> ${d.upside}</p>` : ""}
             ${d.risks ? `<p style="margin:6px 0 0;font-size:13px;line-height:1.6;color:#0b1730;"><strong>What could keep it falling:</strong> ${d.risks}</p>` : ""}
             <p style="margin:8px 0 0;font-size:13px;"><a href="${appUrl}/dip-finder?t=${encodeURIComponent(d.ticker)}" style="color:#1e3a8a;font-weight:600;">See the full check →</a></p>
           </div>`;
+}
+
+const SIG_STYLE: Record<string, { bg: string; color: string; text: string }> = {
+  buy: { bg: "#d1fae5", color: "#065f46", text: "▲ Buy" },
+  sell: { bg: "#fee2e2", color: "#991b1b", text: "▼ Sell" },
+  neutral: { bg: "#eef2f7", color: "#334155", text: "● Neutral" },
+};
+function sig(label: string, s: string | null) {
+  const st = s ? SIG_STYLE[s] : { bg: "#eef2f7", color: "#5b6b82", text: "not checked" };
+  return `<span style="display:inline-block;padding:1px 7px;border-radius:5px;font-size:12px;font-weight:700;background:${st.bg};color:${st.color};">${label}: ${st.text}</span>`;
 }
