@@ -1,4 +1,4 @@
-import { combine, SIGNAL_LABEL, type Overall, type Signal } from "@/lib/research/signals";
+import { combine, SIGNAL_LABEL, TREND_TEST_NOTE, type Overall, type Signal } from "@/lib/research/signals";
 
 const PILL: Record<Signal, string> = {
   buy: "bg-emerald-100 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-300",
@@ -14,7 +14,7 @@ export const OVERALL_STYLE: Record<Overall, string> = {
   pending: "border-[var(--border)] bg-[var(--background)] text-[var(--muted)]",
 };
 
-/** One labelled signal pill, e.g. "News ▲ Buy". */
+/** One labelled signal pill, e.g. "News ▲ Looking better". */
 export function SignalPill({ label, signal }: { label: string; signal: Signal | null }) {
   return (
     <span
@@ -84,9 +84,9 @@ export function SignalsLegend() {
     <p className="text-xs leading-relaxed text-[var(--muted)]">
       Each company gets two signals: <strong className="text-[var(--foreground)]">News</strong> and{" "}
       <strong className="text-[var(--foreground)]">Price trend</strong>.{" "}
-      <span className="text-emerald-700 dark:text-emerald-400">Both Buy</span> = worth a closer look ·{" "}
+      <span className="text-emerald-700 dark:text-emerald-400">Both looking better</span> = worth a closer look ·{" "}
       <span className="text-amber-700 dark:text-amber-400">mixed</span> = wait ·{" "}
-      <span className="text-red-700 dark:text-red-400">both Sell</span> = avoid. A good sign, never a guarantee.
+      <span className="text-red-700 dark:text-red-400">both looking worse</span> = be careful. {TREND_TEST_NOTE}
     </p>
   );
 }

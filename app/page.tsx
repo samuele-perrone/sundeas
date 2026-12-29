@@ -42,7 +42,7 @@ const features = [
   },
   {
     title: "A signal per holding",
-    body: "An educational BUY, HOLD or SELL read on every position, based on its recent news and price trend, with the reason in a line.",
+    body: "An educational read on every position (looking better, steady or looking worse), based on its recent news and price trend, with the reason in a line.",
   },
   {
     title: "Risk & concentration",

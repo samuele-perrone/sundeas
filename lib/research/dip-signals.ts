@@ -10,7 +10,7 @@ import type { NewsArticle } from "@/lib/market-data";
 /**
  * The news signal for each of today's dips (cron /api/dip-signals, daily 06:30 UK, after the 06:00
  * price scan): the last 3 days of each company's headlines, read by Opus in one call, giving
- * Buy / Sell / Neutral plus a one-line reason. Stored on the scan row as newsSignal/newsReason.
+ * buy / sell / neutral plus a one-line reason. Stored on the scan row as newsSignal/newsReason.
  */
 
 const SignalsSchema = z.object({

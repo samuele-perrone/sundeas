@@ -4,14 +4,16 @@ import { SIGNAL_LABEL } from "./signals";
 
 /** Pure parts of the Telegram replies: understanding the message and formatting the list. */
 
-export type Command = { kind: "help" } | { kind: "dips" } | { kind: "buys" } | { kind: "ask"; question: string };
+export type Command = { kind: "help" } | { kind: "dips" } | { kind: "buys" } | { kind: "portfolio" } | { kind: "trades" } | { kind: "ask"; question: string };
 
 export function parseCommand(text: string): Command {
   const clean = text.trim().replace(/^\/(\w+)(@\w+)?/, "$1").trim();
   const t = clean.toLowerCase().replace(/[?!.]+$/, "");
   if (["start", "help", "hi", "hello"].includes(t)) return { kind: "help" };
   if (["dips", "list", "today's dips", "todays dips"].includes(t)) return { kind: "dips" };
-  if (["buys", "buy", "new buys", "any buys", "any new buys"].includes(t)) return { kind: "buys" };
+  if (["portfolio", "my portfolio", "investments", "my investments", "progress", "my progress", "how am i doing"].includes(t)) return { kind: "portfolio" };
+  if (["trades", "my trades", "history", "my history"].includes(t)) return { kind: "trades" };
+  if (["better", "looking better", "buys", "buy", "new buys", "any buys", "any new buys"].includes(t)) return { kind: "buys" };
   return { kind: "ask", question: clean.slice(0, 500) };
 }
 
@@ -32,9 +34,11 @@ export const FOOTER = "<i>This is not financial advice. Past performance is not 
 
 export const HELP = `<b>What you can ask</b>
 <b>dips</b>: today's list with both signals
-<b>buys</b>: only the companies where News and Price both say Buy
+<b>better</b>: only the companies where News and Price are both looking better
+<b>portfolio</b>: what your Trading 212 account is worth and how it's doing
+<b>trades</b>: your latest trades and results
 A company, e.g. <b>MSFT</b> or <b>is Nike worth a look?</b>
-Any follow-up question, e.g. <b>why is AMD a sell?</b>
+Any follow-up question, e.g. <b>why is AMD looking worse?</b> or <b>how have my US shares done?</b>
 
 I follow well-known US companies, and refresh prices every 4 hours.`;
 

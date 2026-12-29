@@ -21,6 +21,11 @@ describe("trendSignal", () => {
   it("INTC: +4.5% today, small dip this week -> buy", () => {
     assert.equal(trendSignal({ price: 30, low: 20, dayChangePct: 4.5, return5d: -2.5 }).signal, "buy");
   });
+  it("GOOGL 29 Dec: up 2.1% this week but falling today -> not a recovery", () => {
+    const t = trendSignal({ price: 285.67, low: 150, dayChangePct: -1.5, return5d: 2.08 });
+    assert.equal(t.signal, "neutral");
+    assert.match(t.reason, /but down 1.5%/);
+  });
   it("flat week -> neutral", () => {
     assert.equal(trendSignal({ price: 100, low: 80, dayChangePct: 0.3, return5d: 0.4 }).signal, "neutral");
   });

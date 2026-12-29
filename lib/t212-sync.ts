@@ -5,7 +5,7 @@ import { getCash, getInstrumentCurrencies, getPortfolio, tickerDisplay } from ".
 import { positionCurrency, toGbp, type Rates } from "./t212-convert";
 
 // One Alpha Vantage call per currency per 12h (25/day free tier). Throws on failure, so failures aren't cached.
-const cachedRate = (currency: string) => unstable_cache(() => fetchGbpRate(currency), ["gbp-rate-v1", currency], { revalidate: 43200 })();
+export const gbpRate = (currency: string) => unstable_cache(() => fetchGbpRate(currency), ["gbp-rate-v1", currency], { revalidate: 43200 })();
 
 /**
  * Pull one Trading 212 portfolio into the database: the single path used by connect, the Sync
@@ -35,7 +35,7 @@ export async function syncT212Portfolio(
   }
   const rates: Rates = { GBP: 1, GBX: 0.01 };
   for (const c of new Set(tickers.map((t) => positionCurrency(t, currencies)))) {
-    if (c && !(c in rates)) rates[c] = await cachedRate(c);
+    if (c && !(c in rates)) rates[c] = await gbpRate(c);
   }
 
   const now = new Date().toISOString();

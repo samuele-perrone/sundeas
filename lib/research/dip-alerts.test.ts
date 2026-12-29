@@ -1,25 +1,33 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { alertMessages, strongChanges, withQuote, type AlertState } from "./dip-alerts";
+import { alertMessages, nextStreak, strongChanges, withQuote, type AlertState } from "./dip-alerts";
 import { rankDips } from "./dip-list";
 import type { DipScanRow } from "./dip-scan";
 
 const row = (ticker: string, trend: DipScanRow["trend"], newsSignal: DipScanRow["newsSignal"], extra: Partial<DipScanRow> = {}) =>
   ({ ticker, name: ticker, price: 80, dayChangePct: 0, return5d: 0, high52w: 100, low52w: 50, drawdownPct: 20, trend, newsSignal, preVerdict: "wait", stillFalling: false, ...extra }) as DipScanRow;
 const now = new Date("2026-12-30T16:00:00Z");
-const state = (ticker: string, overall: AlertState["overall"], alerted: string | null = null, alerted_at: string | null = null): AlertState => ({ ticker, overall, alerted, alerted_at });
-const changed = (rows: DipScanRow[], s: AlertState[]) => strongChanges(rankDips(rows), s, now).map((d) => d.row.ticker);
+const state = (ticker: string, overall: AlertState["overall"], streak = 1, alerted: string | null = null, alerted_at: string | null = null): AlertState => ({ ticker, overall, streak, alerted, alerted_at });
+const changed = (rows: DipScanRow[], s: AlertState[], moved = rows.map((r) => r.ticker)) =>
+  strongChanges(rankDips(rows), s, new Set(moved), now).map((d) => d.row.ticker);
 
-it("alerts only when both signals newly agree", () => {
-  const rows = [row("A", "buy", "buy"), row("B", "sell", "sell"), row("C", "buy", "neutral"), row("D", "buy", "buy")];
-  assert.deepEqual(changed(rows, [state("A", "mixed"), state("B", "none"), state("C", "mixed"), state("D", "both-buy")]).sort(), ["A", "B"]);
+it("alerts only on the second check in a row that agrees", () => {
+  const rows = [row("A", "buy", "buy"), row("B", "sell", "sell"), row("C", "buy", "neutral"), row("D", "buy", "buy"), row("E", "buy", "buy"), row("F", "buy", "buy")];
+  const s = [state("A", "mixed"), state("B", "both-sell"), state("C", "mixed"), state("D", "both-buy"), state("E", "both-buy", 2)];
+  assert.deepEqual(changed(rows, s).sort(), ["B", "D"]); // A and F: first sighting; E: already past it
+});
+
+it("doesn't count a check with no new price", () => {
+  assert.deepEqual(changed([row("A", "buy", "buy")], [state("A", "both-buy")], []), []);
+  assert.equal(nextStreak(state("A", "both-buy"), "both-buy", false), 1);
+  assert.equal(nextStreak(state("A", "both-buy", 2), "mixed", true), 1);
 });
 
 it("doesn't repeat a verdict that flickers, but does send the opposite one or an old one", () => {
   const rows = [row("A", "buy", "buy")];
-  assert.deepEqual(changed(rows, [state("A", "mixed", "both-buy", "2026-12-29T16:00:00Z")]), []);
-  assert.deepEqual(changed(rows, [state("A", "mixed", "both-sell", "2026-12-29T16:00:00Z")]), ["A"]);
-  assert.deepEqual(changed(rows, [state("A", "mixed", "both-buy", "2026-12-20T16:00:00Z")]), ["A"]);
+  assert.deepEqual(changed(rows, [state("A", "both-buy", 1, "both-buy", "2026-12-29T16:00:00Z")]), []);
+  assert.deepEqual(changed(rows, [state("A", "both-buy", 1, "both-sell", "2026-12-29T16:00:00Z")]), ["A"]);
+  assert.deepEqual(changed(rows, [state("A", "both-buy", 1, "both-buy", "2026-12-20T16:00:00Z")]), ["A"]);
 });
 
 it("updates the drop, the week's move and the trend from a live price", () => {

@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { tickerDisplay, displayTicker } from "@/lib/t212";
 import { syncT212Portfolio } from "@/lib/t212-sync";
+import { saveSnapshot } from "@/lib/t212-history";
 import { isCronRequest } from "@/lib/auth/cron";
 import { getMarketData, type NewsArticle, type PriceTrend } from "@/lib/market-data";
 import { addIdeaOutlooks, generateDailyInsight, saveInsight, type HoldingSummary } from "@/lib/insights";
@@ -69,6 +70,8 @@ export async function GET(request: NextRequest) {
     } catch (err) {
       console.error(`T212 sync failed for portfolio ${portfolio.id}:`, err);
     }
+    // Best effort: a daily value for "how am I doing over time".
+    await saveSnapshot(admin, portfolio).catch((err) => console.error(`Snapshot failed for portfolio ${portfolio.id}:`, err));
   }
 
   // Step 2: load every holding (now up to date) across every portfolio.

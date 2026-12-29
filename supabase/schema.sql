@@ -260,3 +260,17 @@ create table if not exists public.dip_alert_state (
 );
 alter table public.dip_alert_state enable row level security;
 revoke all on public.dip_alert_state from anon, authenticated;
+alter table public.dip_alert_state add column if not exists streak int not null default 1;
+
+-- One account value per day (daily sync), for progress over time. Service role only.
+create table if not exists public.portfolio_snapshots (
+  portfolio_id uuid references public.portfolios on delete cascade not null,
+  taken_on date not null,
+  total_value decimal not null,
+  cash decimal not null,
+  net_deposits decimal not null,
+  created_at timestamptz not null default now(),
+  primary key (portfolio_id, taken_on)
+);
+alter table public.portfolio_snapshots enable row level security;
+revoke all on public.portfolio_snapshots from anon, authenticated;

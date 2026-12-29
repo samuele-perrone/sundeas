@@ -74,7 +74,7 @@ export default function ManualHoldingForm() {
       <p className="text-xs text-[var(--muted)]">
         {mode === "amount"
           ? "Counts toward your balance, allocation and P&L."
-          : "Tracked for news and a BUY/SELL/HOLD signal only — no quantity or value is stored or shown."}
+          : "Tracked for news and a simple signal only — no quantity or value is stored or shown."}
       </p>
 
       <div className="flex flex-col gap-1.5">

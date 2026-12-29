@@ -1,7 +1,7 @@
 import { escapeDeep } from "@/lib/emails/escape";
 import type { RankedDip } from "./dip-list";
 import type { DipScanRow } from "./dip-scan";
-import { SIGNAL_LABEL, trendSignal, type Overall } from "./signals";
+import { SIGNAL_LABEL, TREND_TEST_NOTE, trendSignal, type Overall } from "./signals";
 
 /** Pure logic for the 4-hourly Telegram check (`dip-watch.ts` does the fetching and sending). */
 
@@ -10,22 +10,31 @@ export interface AlertState {
   overall: Overall | "none"; // none = not a dip at the last check
   alerted: string | null;
   alerted_at: string | null;
+  streak: number; // checks in a row, each with a new price, that gave this verdict
 }
 
 const REPEAT_AFTER_MS = 3 * 864e5;
 const isStrong = (o: Overall) => o === "both-buy" || o === "both-sell";
 
+export const CONFIRMATIONS = 2;
+
+/** How many checks in a row have agreed. A check without a new price (market closed) confirms nothing. */
+export function nextStreak(prev: AlertState | undefined, overall: AlertState["overall"], priceMoved: boolean): number {
+  if (!prev || prev.overall !== overall) return 1;
+  return prev.streak + (priceMoved ? 1 : 0);
+}
+
 /**
- * Companies that have just become a strong Buy or strong Sell (both signals agree). A verdict that
- * drops out and comes back isn't repeated for 3 days, unless the opposite one was sent in between.
+ * Companies whose two signals have just agreed for the second check in a row. A verdict that drops
+ * out and comes back isn't repeated for 3 days, unless the opposite one was sent in between.
+ * `moved`: tickers whose price changed since the last check.
  */
-export function strongChanges(dips: RankedDip[], state: AlertState[], now: Date): RankedDip[] {
+export function strongChanges(dips: RankedDip[], state: AlertState[], moved: Set<string>, now: Date): RankedDip[] {
   const before = new Map(state.map((s) => [s.ticker, s]));
   return dips.filter((d) => {
     if (!isStrong(d.overall)) return false;
     const s = before.get(d.row.ticker);
-    if (!s) return true;
-    if (s.overall === d.overall) return false;
+    if (!s || !moved.has(d.row.ticker) || nextStreak(s, d.overall, true) !== CONFIRMATIONS) return false;
     const recent = s.alerted_at != null && now.getTime() - new Date(s.alerted_at).getTime() < REPEAT_AFTER_MS;
     return !(recent && s.alerted === d.overall);
   });
@@ -74,6 +83,6 @@ export function alertMessages(changes: RankedDip[], appUrl: string, title: strin
     }
     current += `\n\n${b}`;
   }
-  messages.push(`${current}\n\n<i>${FOOTER}</i>`);
+  messages.push(`${current}\n\n<i>${TREND_TEST_NOTE} ${FOOTER}</i>`);
   return messages;
 }

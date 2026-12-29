@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { runDipWatch } from "@/lib/research/dip-watch";
 import { telegramConfigured } from "@/lib/telegram";
 
-// Schedule (vercel.json): every 4 hours, Telegram message when a dip becomes a strong Buy or Sell.
+// Schedule (vercel.json): every 4 hours, Telegram message when both signals for a dip agree twice in a row.
 export const maxDuration = 300;
 
 export async function GET(request: NextRequest) {
