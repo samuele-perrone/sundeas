@@ -44,9 +44,9 @@ Supabase Auth with Google/Apple OAuth + Magic Link (no passwords). Callback at `
 
 Tailwind CSS v4 — `@import "tailwindcss"` and `@theme` blocks in `globals.css`. No `tailwind.config.*` file.
 
-Theme: light/dark/system via `data-theme` on `<html>` (set before paint by `THEME_SCRIPT` in `app/components/ThemeToggle.tsx`; choice in `localStorage.theme`). Colours are CSS vars in `globals.css` — use `var(--accent)` for text/tints and `bg-[var(--accent)]` for solid fills (dark mode swaps it to `--accent-solid`). `dark:` variants follow the chosen theme. Logo: `app/components/Logo.tsx` (navy on light, white on dark). Emails stay light-only.
+Theme: light/dark/system via `data-theme` on `<html>` (set before paint by `THEME_SCRIPT` in `lib/theme.ts`; choice in `localStorage.theme`). Colours are CSS vars in `globals.css` — use `var(--accent)` for text/tints and `bg-[var(--accent)]` for solid fills (dark mode swaps it to `--accent-solid`). `dark:` variants follow the chosen theme. Logo: `app/components/Logo.tsx` (navy on light, white on dark). Emails stay light-only.
 
-Gotcha: don't import `@/lib/supabase/client` at module level in a client component that renders on first paint (it caused intermittent React #418 hydration errors on /login); load it on demand (see `LoginForm`). Components that accept a `className` containing `hidden` must drop their own base `inline-flex` (Tailwind ordering), as `Logo` and `ThemeToggle` do.
+Gotcha: never import a plain value (string, constant) from a `"use client"` file into a server component: it arrives as a lazy client reference and caused intermittent React #418 hydration errors. Keep shared values in `lib/`. Components that accept a `className` containing `hidden` must drop their own base `inline-flex` (Tailwind ordering), as `Logo` and `ThemeToggle` do.
 
 Tickers: `tickerDisplay()` (keeps T212's London `l`, e.g. `VWRPl`) is the data key; use `displayTicker()` for anything people see. "Ideas to research" example ETFs come only from `lib/etf-catalog.ts`. Each gets an outlook (news tone, why it could rise, what could hold it back, real 7/30-day trend, 1–2 news links) from `addIdeaOutlooks()` in `lib/insights.ts`, using `lib/idea-context.ts` (Finnhub general news matched by the catalog's `news` keywords, falling back to the fund's top-company news). Never price forecasts.
 

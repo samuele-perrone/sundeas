@@ -1,13 +1,9 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { STORAGE_KEY } from "@/lib/theme";
 
 type Mode = "light" | "dark" | "system";
-
-const STORAGE_KEY = "theme";
-
-/** Runs before first paint (inlined in <head>) so the page never flashes the wrong theme. */
-export const THEME_SCRIPT = `(function(){var k='${STORAGE_KEY}',m=matchMedia('(prefers-color-scheme: dark)');function a(){var t;try{t=localStorage.getItem(k)}catch(e){}document.documentElement.dataset.theme=t==='light'||t==='dark'?t:(m.matches?'dark':'light')}a();m.addEventListener('change',a)})()`;
 
 // Tiny store over localStorage so the toggle re-renders when the choice changes.
 const listeners = new Set<() => void>();
