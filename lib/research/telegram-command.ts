@@ -37,10 +37,9 @@ export const HELP = `<b>What you can ask</b>
 <b>better</b>: only the companies where News and Price are both looking better
 <b>portfolio</b>: what your Trading 212 account is worth and how it's doing
 <b>trades</b>: your latest trades and results
-A company, e.g. <b>MSFT</b> or <b>is Nike worth a look?</b>
-Any follow-up question, e.g. <b>why is AMD looking worse?</b> or <b>how have my US shares done?</b>
+Or ask anything about markets, e.g. <b>what do you think of the UK100?</b>, <b>gold or S&amp;P 500?</b>, <b>why is AMD down?</b>, <b>how have my US shares done?</b>
 
-I follow well-known US companies, and refresh prices every 4 hours.`;
+I look up live prices, statistics and news, so questions can take up to a minute.`;
 
 const ICON = { "both-buy": "🟢", "both-sell": "🔴", mixed: "⚪", pending: "⚪" } as const;
 
