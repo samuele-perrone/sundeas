@@ -53,6 +53,8 @@ export async function GET(request: NextRequest) {
   const admin = createAdminClient();
   // ?email=0: a test run that saves everything but sends no digest emails (cron calls never pass it).
   const sendEmails = request.nextUrl.searchParams.get("email") !== "0";
+  // ?telegram=0: a test email without the Telegram review.
+  const sendTelegram = sendEmails && request.nextUrl.searchParams.get("telegram") !== "0";
 
   // Every portfolio — both Trading 212-connected and manual (manual holdings are already in the DB).
   const { data: portfolios } = await admin
@@ -245,7 +247,7 @@ export async function GET(request: NextRequest) {
 
   // Step 6: the Telegram account review, last because it's another AI call (best effort).
   const telegram =
-    sendEmails && telegramConfigured()
+    sendTelegram && telegramConfigured()
       ? await sendReview(admin, "morning").catch((err) => (console.error("Morning Telegram review failed:", err), false))
       : false;
 

@@ -103,7 +103,7 @@ Free tiers only: Finnhub = US company news; Alpha Vantage = daily prices (London
 
 Vercel Schedules, not legacy `crons` (UTC only, so times would shift in summer). Run one now: `npx vercel@latest schedules invoke <name>`.
 
-Secured with `Authorization: Bearer $CRON_SECRET` via `isCronRequest()` (`lib/auth/cron.ts`). `/api/sync-portfolios?email=0` runs without sending emails. Email HTML: everything passes through `escapeDeep()`; Resend returns errors instead of throwing, so check `error`.
+Secured with `Authorization: Bearer $CRON_SECRET` via `isCronRequest()` (`lib/auth/cron.ts`). `/api/sync-portfolios?email=0` sends nothing; `?telegram=0` sends the email but not the Telegram review. Email HTML: everything passes through `escapeDeep()`; Resend returns errors instead of throwing, so check `error`.
 
 ### Key env vars
 
