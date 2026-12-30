@@ -41,7 +41,7 @@ const features = [
     body: "Stories on a fund's largest companies, each tagged with its weight (“Apple ≈4% of fund”) so you can see how much it really moves you.",
   },
   {
-    title: "A signal per holding",
+    title: "A quick read on every holding",
     body: "An educational read on every position: its recent news and price trend, what could push it up and what could hold it back.",
   },
   {
