@@ -253,8 +253,8 @@ create trigger require_approved_email
 
 create table if not exists public.dip_alert_state (
   ticker text primary key,
-  overall text not null,           -- both-buy | both-sell | mixed | pending | none (not a dip)
-  alerted text,                    -- last verdict sent: both-buy | both-sell
+  overall text not null,           -- rule-buy (passes the Telegram BUY rule) | none
+  alerted text,                    -- last verdict sent: rule-buy
   alerted_at timestamptz,
   updated_at timestamptz not null default now()
 );
@@ -287,3 +287,15 @@ create table if not exists public.telegram_messages (
 create index if not exists telegram_messages_recent_idx on public.telegram_messages (chat_id, created_at desc);
 alter table public.telegram_messages enable row level security;
 revoke all on public.telegram_messages from anon, authenticated;
+
+-- Every Telegram BUY label (one per company per 3 months), for the scorecard. Service role only.
+create table if not exists public.buy_signals (
+  ticker text not null,
+  signaled_on date not null,
+  name text not null,
+  price decimal not null,
+  created_at timestamptz not null default now(),
+  primary key (ticker, signaled_on)
+);
+alter table public.buy_signals enable row level security;
+revoke all on public.buy_signals from anon, authenticated;

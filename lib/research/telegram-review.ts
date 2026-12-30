@@ -2,23 +2,22 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { escapeDeep } from "@/lib/emails/escape";
 import { getConstituentNews } from "@/lib/etf-constituents";
 import type { NewsArticle } from "@/lib/market-data";
-import { lastMove, type Move } from "@/lib/market-stats";
+import { longTerm, type PriceTrend1y } from "@/lib/market-stats";
 import { sendTelegram } from "@/lib/telegram";
 import type { Account, HoldingNow } from "@/lib/t212-history";
-import { rankDips, type RankedDip } from "./dip-list";
 import type { DipScanRow } from "./dip-scan";
 import { applyNewsSignals, fetchDipNews } from "./dip-signals";
-import { trendSignal, type Signal } from "./signals";
+import type { Signal } from "./signals";
 import { loadMine } from "./telegram-account";
 import { FOOTER } from "./telegram-command";
 import { plain, remember } from "./telegram-memory";
 import { gbp, pct, signed, type Snapshot } from "./telegram-portfolio";
-import { RULE_NOTE, signalLines, verdict, VERDICT_ICON } from "./telegram-verdict";
+import { HOLD_DAYS, isBuy, newsLine, RULE_NOTE, trendLine } from "./telegram-verdict";
 
 /**
  * The regular Telegram message (07:00 after the email, 12:00, 19:00, and 21:15 on weekdays), kept short on
- * purpose: what the user owns with a BUY / SELL / HOLD label, then the dips worth a look. The labels follow
- * the user's rule in telegram-verdict.ts. The only AI part is reading headlines for the news signal.
+ * purpose: what the user owns (HOLD, with a reminder after 3 months), then the dips marked BUY by the tested rule in
+ * telegram-verdict.ts. The only AI part is reading headlines for the news line, which never decides a label.
  */
 
 export type Slot = "morning" | "midday" | "evening" | "close";
@@ -45,36 +44,38 @@ export function changeLine(slot: Slot, a: Account, snapshots: Snapshot[], today:
   return `${label}: ${signed(change)}${pct(Number(base.total_value) > 0 ? (change / Number(base.total_value)) * 100 : null)}`;
 }
 
-export interface Signals { news: Signal | null; newsReason?: string; chart: Signal; chartReason?: string }
+export interface HoldingInfo { trend: PriceTrend1y | null; news?: Signal; newsReason?: string }
 
 export interface ReviewData {
   account: Account;
   snapshots: Snapshot[];
-  signals: Record<string, Signals | null>; // by ticker; null = no price data
-  dips: RankedDip[];
+  info: Record<string, HoldingInfo>; // by ticker
+  scan: DipScanRow[];
 }
 
-/** Dips to suggest: not owned already, nothing negative and at least one signal positive. BUYs come first. */
-export const topDips = (dips: RankedDip[], owned: string[]) =>
-  dips
-    .filter((d) => !owned.includes(d.row.ticker) && verdict(d.news, d.trend) !== "SELL" && (d.news === "buy" || d.trend === "buy"))
-    .sort((a, b) => Number(verdict(b.news, b.trend) === "BUY") - Number(verdict(a.news, a.trend) === "BUY"))
-    .slice(0, 3);
+const MAX_DIPS = 5;
+
+/** Dips to suggest: they pass the rule and aren't owned already. Biggest dip first. */
+export const topDips = (scan: DipScanRow[], owned: string[]) =>
+  scan.filter((r) => isBuy(r) && !owned.includes(r.ticker)).sort((a, b) => b.drawdownPct - a.drawdownPct).slice(0, MAX_DIPS);
 
 export function reviewMessage(slot: Slot, d: ReviewData, now: Date): string {
   const today = now.toISOString().slice(0, 10);
   const change = changeLine(slot, d.account, d.snapshots, today);
   const owned = (h: HoldingNow) => {
-    const money = `${gbp(h.value)} (${signed(h.gain)})`;
-    const s = escapeDeep(d.signals[h.ticker] ?? null);
-    if (!s) return `⚪ <b>${escapeDeep(h.ticker)}</b> ${money}\nNo price data right now, so no label`;
-    const v = verdict(s.news, s.chart);
-    return `${VERDICT_ICON[v]} <b>${v} ${escapeDeep(h.ticker)}</b> ${money}\n${signalLines(s.news, s.newsReason, s.chart, s.chartReason)}`;
+    const i = d.info[h.ticker];
+    // The rule is about holding a share for 3 months; funds are kept for the long term, so no reminder.
+    const due = i?.trend?.type === "EQUITY" && now.getTime() - Date.parse(h.since) >= HOLD_DAYS * 864e5;
+    return [
+      `🟡 <b>HOLD ${escapeDeep(h.ticker)}</b> ${gbp(h.value)} (${signed(h.gain)})`,
+      i?.trend ? trendLine(i.trend.price, i.trend) : trendLine(0, null),
+      escapeDeep(newsLine(i?.news, i?.newsReason)),
+      ...(due ? ["⏰ Held for 3 months: time to review it"] : []),
+    ].join("\n");
   };
-  const dips = topDips(d.dips, d.account.holdings.map((h) => h.ticker)).map((x) => {
-    const r = escapeDeep(x.row);
-    const v = verdict(x.news, x.trend);
-    return `${VERDICT_ICON[v]} <b>${v === "HOLD" ? "WAIT" : v} ${r.ticker}</b> ${r.name}, ${r.drawdownPct.toFixed(0)}% below its high\n${signalLines(x.news, r.newsReason, x.trend, r.trendReason)}`;
+  const dips = topDips(d.scan, d.account.holdings.map((h) => h.ticker)).map((row) => {
+    const r = escapeDeep(row);
+    return `🟢 <b>BUY ${r.ticker}</b> ${r.name}\n${trendLine(row.price, row.longTerm)}\n${newsLine(row.newsSignal, r.newsReason)}`;
   });
   return [
     `<b>${TITLE[slot]}</b> · ${shortDate(today)}`,
@@ -121,23 +122,15 @@ export async function buildReview(admin: SupabaseClient, slot: Slot): Promise<st
   const [mine, scan] = await Promise.all([loadMine(admin), latestScan(admin)]);
   if (!mine) return null;
   const { holdings } = mine.account;
-  const moves = new Map<string, Move | null>(
-    await Promise.all(holdings.map(async (h) => [h.ticker, h.symbol ? await lastMove(h.symbol).catch(() => null) : null] as const))
-  );
-  const known = [...moves.values()].filter((m) => m != null);
-  if (slot === "close" && known.length && !known.some((m) => m.date === now.toISOString().slice(0, 10))) return null; // bank holiday
+  const trends = new Map(await Promise.all(holdings.map(async (h) => [h.ticker, h.symbol ? await longTerm(h.symbol).catch(() => null) : null] as const)));
+  const known = [...trends.values()].filter((t) => t != null);
+  if (slot === "close" && known.length && !known.some((t) => t.date === now.toISOString().slice(0, 10))) return null; // bank holiday
 
   const news = await readNews(holdings).catch((err) => (console.error("Telegram review: news not read:", err), new Map<string, DipScanRow>()));
-  const signals = Object.fromEntries(
-    holdings.map((h): [string, Signals | null] => {
-      const m = moves.get(h.ticker);
-      if (!m) return [h.ticker, null];
-      const chart = trendSignal({ price: m.price, low: m.low, dayChangePct: m.pct, return5d: m.week });
-      const n = news.get(h.ticker);
-      return [h.ticker, { news: n?.newsSignal ?? null, newsReason: n?.newsReason, chart: chart.signal, chartReason: chart.reason }];
-    })
+  const info = Object.fromEntries(
+    holdings.map((h): [string, HoldingInfo] => [h.ticker, { trend: trends.get(h.ticker) ?? null, news: news.get(h.ticker)?.newsSignal, newsReason: news.get(h.ticker)?.newsReason }])
   );
-  return reviewMessage(slot, { ...mine, signals, dips: rankDips(scan) }, now);
+  return reviewMessage(slot, { ...mine, info, scan }, now);
 }
 
 export async function sendReview(admin: SupabaseClient, slot: Slot): Promise<boolean> {

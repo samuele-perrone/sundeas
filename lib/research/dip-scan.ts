@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchDipBasics } from "@/lib/finnhub";
 import { dipCheck, DIP_THRESHOLD, type DipVerdict } from "@/lib/research/dip";
 import { trendSignal, type Signal } from "@/lib/research/signals";
+import { addLongTerm, logBuys, type LongTerm } from "./telegram-verdict";
 
 /**
  * Daily dip finder: checks a list of well-known US stocks for big drops, using Finnhub only
@@ -40,6 +41,7 @@ export interface DipScanRow {
   newsSignal?: Signal; // news signal, added by /api/dip-signals at 06:30
   newsReason?: string;
   newsKey?: string; // newest headline when the news was read, so unchanged news isn't read again
+  longTerm?: LongTerm; // yearly high and 200-day average, for the Telegram BUY rule (dips only)
   checkedAt?: string; // last 4-hourly price refresh (/api/dip-watch)
 }
 
@@ -105,10 +107,12 @@ export async function runDipScan(admin: SupabaseClient): Promise<{ scanned: numb
   }
 
   if (rows.length) {
+    const complete = await addLongTerm(rows, DIP_THRESHOLD);
     const { error } = await admin
       .from("dip_scans")
-      .upsert(rows.map((row) => ({ scanned_on: today, ticker: row.ticker, name: row.name, data: row })), { onConflict: "scanned_on,ticker" });
+      .upsert(complete.map((row) => ({ scanned_on: today, ticker: row.ticker, name: row.name, data: row })), { onConflict: "scanned_on,ticker" });
     if (error) throw new Error(`dip_scans upsert: ${error.message}`);
+    await logBuys(admin, complete).catch((err) => console.error("Scorecard: BUYs not recorded:", err));
   }
   return { scanned: rows.length, dips: rows.filter((r) => r.drawdownPct >= DIP_THRESHOLD).length, failed };
 }

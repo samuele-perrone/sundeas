@@ -36,6 +36,12 @@
       "timezone": "Europe/London",
       "path": "/api/telegram-review",
       "requestMethod": "GET"
+    },
+    "scorecard": {
+      "schedule": "0 10 * * 6",
+      "timezone": "Europe/London",
+      "path": "/api/scorecard",
+      "requestMethod": "GET"
     }
   }
 }

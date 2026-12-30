@@ -103,23 +103,27 @@ export async function marketStats(symbol: string): Promise<{ text: string; found
   };
 }
 
-export interface Move { date: string; pct: number; price: number; week: number | null; low: number }
+/** Daily closes including dividends, oldest first, dated in the exchange's own time zone. Empty when unavailable. */
+export async function history(symbol: string, range: "1y" | "5y"): Promise<Day[]> {
+  return (await load(symbol, range)).days;
+}
 
-/** Price, yearly low, week's change and the change on the latest trading day (which may still be going on), with that day's local date. */
-export async function lastMove(symbol: string): Promise<Move | null> {
-  const { body } = await yahoo<Chart>(`/v8/finance/chart/${encodeURIComponent(symbol)}?range=1y&interval=1d`);
+async function load(symbol: string, range: "1y" | "5y"): Promise<{ days: Day[]; type: string | null }> {
+  const { body } = await yahoo<Chart>(`/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=1d`);
   const r = body?.chart.result?.[0];
-  const closes = r?.indicators.quote[0].close ?? [];
+  const closes = r?.indicators.adjclose?.[0]?.adjclose ?? r?.indicators.quote[0].close ?? [];
   const days = (r?.timestamp ?? []).flatMap((t, i): Day[] =>
     closes[i] ? [{ date: new Date((t + (r!.meta.gmtoffset ?? 0)) * 1000).toISOString().slice(0, 10), close: closes[i]! }] : []
   );
-  if (days.length < 2) return null;
-  const price = days.at(-1)!.close;
-  return {
-    date: days.at(-1)!.date,
-    pct: pct(days.at(-2)!.close, price),
-    price,
-    week: days.length > 5 ? pct(days.at(-6)!.close, price) : null,
-    low: Math.min(...days.map((d) => d.close)),
-  };
+  return { days, type: r?.meta.instrumentType ?? null };
+}
+
+export interface PriceTrend1y { date: string; price: number; high: number; avg200: number; type: string | null }
+
+/** Latest price and day, highest close of the year and the 200-day average. Null with under 200 days of prices. */
+export async function longTerm(symbol: string): Promise<PriceTrend1y | null> {
+  const { days, type } = await load(symbol, "1y");
+  if (days.length < 200) return null;
+  const c = days.map((d) => d.close);
+  return { date: days.at(-1)!.date, price: c.at(-1)!, high: Math.max(...c), avg200: c.slice(-200).reduce((s, x) => s + x, 0) / 200, type };
 }

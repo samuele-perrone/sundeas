@@ -1,21 +1,20 @@
 import { escapeDeep } from "@/lib/emails/escape";
-import type { RankedDip } from "./dip-list";
 import type { DipScanRow } from "./dip-scan";
-import { trendSignal, type Overall } from "./signals";
-import { RULE_NOTE, signalLines, verdict, VERDICT_ICON } from "./telegram-verdict";
+import { trendSignal } from "./signals";
+import { HOLD_DAYS, isBuy, newsLine, RULE_NOTE, trendLine } from "./telegram-verdict";
 
 /** Pure logic for the 4-hourly Telegram check (`dip-watch.ts` does the fetching and sending). */
 
 export interface AlertState {
   ticker: string;
-  overall: Overall | "none"; // none = not a dip at the last check
+  overall: string; // "rule-buy" = passed the BUY rule at the last check (older rows hold the previous rule's values)
   alerted: string | null;
   alerted_at: string | null;
   streak: number; // checks in a row, each with a new price, that gave this verdict
 }
 
-const REPEAT_AFTER_MS = 3 * 864e5;
-const isStrong = (o: Overall) => o === "both-buy" || o === "both-sell";
+const REPEAT_AFTER_MS = HOLD_DAYS * 864e5;
+export const ruleState = (row: DipScanRow) => (isBuy(row) ? "rule-buy" : "none");
 
 export const CONFIRMATIONS = 2;
 
@@ -26,18 +25,16 @@ export function nextStreak(prev: AlertState | undefined, overall: AlertState["ov
 }
 
 /**
- * Companies whose two signals have just agreed for the second check in a row. A verdict that drops
- * out and comes back isn't repeated for 3 days, unless the opposite one was sent in between.
- * `moved`: tickers whose price changed since the last check.
+ * Companies that have just passed the BUY rule for the second check in a row: at most one message per company per
+ * holding period. `moved`: tickers whose price changed since the last check.
  */
-export function strongChanges(dips: RankedDip[], state: AlertState[], moved: Set<string>, now: Date): RankedDip[] {
+export function newBuys(rows: DipScanRow[], state: AlertState[], moved: Set<string>, now: Date): DipScanRow[] {
   const before = new Map(state.map((s) => [s.ticker, s]));
-  return dips.filter((d) => {
-    if (!isStrong(d.overall)) return false;
-    const s = before.get(d.row.ticker);
-    if (!s || !moved.has(d.row.ticker) || nextStreak(s, d.overall, true) !== CONFIRMATIONS) return false;
-    const recent = s.alerted_at != null && now.getTime() - new Date(s.alerted_at).getTime() < REPEAT_AFTER_MS;
-    return !(recent && s.alerted === d.overall);
+  return rows.filter((r) => {
+    if (!isBuy(r)) return false;
+    const s = before.get(r.ticker);
+    if (!s || !moved.has(r.ticker) || nextStreak(s, "rule-buy", true) !== CONFIRMATIONS) return false;
+    return !(s.alerted === "rule-buy" && s.alerted_at != null && now.getTime() - new Date(s.alerted_at).getTime() < REPEAT_AFTER_MS);
   });
 }
 
@@ -62,19 +59,18 @@ export function withQuote(row: DipScanRow, quote: { price: number; dayChangePct:
 
 const FOOTER = "This is not financial advice. Past performance is not a guarantee of future results.";
 
-function block(d: RankedDip, appUrl: string): string {
-  const r = escapeDeep(d.row);
-  const v = verdict(d.news, d.trend);
+function block(row: DipScanRow, appUrl: string): string {
+  const r = escapeDeep(row);
   return [
-    `${VERDICT_ICON[v]} <b>${v} ${r.ticker}</b> ${r.name}`,
-    `$${r.price.toFixed(2)}, ${r.drawdownPct.toFixed(0)}% below its 1-year high`,
-    signalLines(d.news, r.newsReason, d.trend, r.trendReason),
-    `<a href="${appUrl}/dip-finder?t=${encodeURIComponent(d.row.ticker)}">See the full check</a>`,
+    `🟢 <b>BUY ${r.ticker}</b> ${r.name}, $${r.price.toFixed(2)}`,
+    trendLine(r.price, r.longTerm),
+    newsLine(r.newsSignal, r.newsReason),
+    `<a href="${appUrl}/dip-finder?t=${encodeURIComponent(row.ticker)}">See the full check</a>`,
   ].join("\n");
 }
 
 /** Telegram allows 4096 characters a message, so long lists are split between companies. */
-export function alertMessages(changes: RankedDip[], appUrl: string, title: string): string[] {
+export function alertMessages(changes: DipScanRow[], appUrl: string, title: string): string[] {
   const messages: string[] = [];
   let current = `<b>${title}</b>`;
   for (const b of changes.map((d) => block(d, appUrl))) {
