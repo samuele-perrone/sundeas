@@ -30,6 +30,12 @@
       "timezone": "Europe/London",
       "path": "/api/telegram-summary",
       "requestMethod": "GET"
+    },
+    "account-review": {
+      "schedule": "0 12,19 * * *",
+      "timezone": "Europe/London",
+      "path": "/api/telegram-review",
+      "requestMethod": "GET"
     }
   }
 }

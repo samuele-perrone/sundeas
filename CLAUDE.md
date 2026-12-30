@@ -85,13 +85,14 @@ Free tiers only: Finnhub = US company news; Alpha Vantage = daily prices (London
 |---|---|---|
 | `dip-scan` | `/api/dip-scan` | 06:00 Tue–Sat — prices of ~46 US stocks + price-trend signal |
 | `dip-signals` | `/api/dip-signals` | 06:30 daily — news signal for each dip (one AI call) |
-| `daily-briefing` | `/api/sync-portfolios` | 07:00 daily — generates the briefings, sends the emails, then the morning Telegram message |
+| `daily-briefing` | `/api/sync-portfolios` | 07:00 daily — generates the briefings, sends the emails, then the morning Telegram review |
 | `dip-watch` | `/api/dip-watch` | every 4 hours (00, 04, 08…) — refreshes dip prices/news, Telegram message on strong changes |
+| `account-review` | `/api/telegram-review` | 12:00 and 19:00 daily — Telegram account review (the 07:00 one is part of `daily-briefing`) |
 | `telegram-evening` | `/api/telegram-summary` | 21:15 Mon–Fri — end-of-day Telegram message (skipped when no market traded) |
 
 **Telegram alerts** (`lib/research/dip-watch.ts`; pure rules in `dip-alerts.ts`; `lib/telegram.ts`): a message goes out only when both signals have agreed for two checks in a row with a new price each time (`streak`), and never on news that couldn't be refreshed; the same verdict isn't repeated within 3 days unless the opposite was sent in between. Silent 22:00–08:00 UK. State in `dip_alert_state`, saved only after a successful send so failures retry. It updates the latest `dip_scans` rows in place, so the page matches the message. Opus only reads companies with a new headline (`newsKey`) and a non-neutral trend. Does nothing until both Telegram env vars are set.
 
-**Fixed Telegram messages** (`lib/research/telegram-summary.ts`, no AI call): morning (every day, with the email) and evening. Account value and change since the saved 07:00 snapshot, each holding's last daily move (Yahoo), dip signals; the morning one adds the top stories from the briefing. Preview without sending: `/api/telegram-summary?kind=morning&send=0`.
+**Fixed Telegram messages:** the **account review** at 07:00, 12:00 and 19:00 (`lib/research/telegram-review.ts`, one Opus call; the user asked for this format): live account, what stands out, points to consider, top dips with both signals. All sums (shares of the account, overlap through funds, 40% fall) are computed in code; it sees its previous review with the figures removed, so it leads with what's new. If the AI fails, figures and dips still go out. And a short **end-of-day** message at 21:15 on weekdays (`telegram-summary.ts`, no AI). "Today" compares with the saved 07:00 snapshot. Preview either without sending: add `?send=0`.
 
 **Never label signals "Buy" or "Sell" in anything the user sees** (page, email, Telegram, dashboard badges via `VERDICT_LABEL`): the user bought shares because of that wording on 2026-12-29. The price-trend rule has no predictive value (5-year test in `signals.ts`, `TREND_TEST_NOTE`), and that note is shown with the legend.
 

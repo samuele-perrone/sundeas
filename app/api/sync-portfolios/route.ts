@@ -9,7 +9,7 @@ import { createIdeaContextLoader } from "@/lib/idea-context";
 import { marketHoursLine } from "@/lib/market-hours";
 import { checkPriceAlerts } from "@/lib/price-alerts";
 import { gatherMoverCandidates, pickMarketMovers } from "@/lib/research/market-movers";
-import { sendSummary } from "@/lib/research/telegram-summary";
+import { sendReview } from "@/lib/research/telegram-review";
 import { telegramConfigured } from "@/lib/telegram";
 import { loadDipDigest, type DipDigest } from "@/lib/research/dip-digest";
 import { exchangeFor } from "@/lib/market-hours";
@@ -240,14 +240,14 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  // Step 5: the short Telegram version, sent with the email (best effort).
+  // Step 5: price alerts from the Charts page (never blocks the digests above).
+  const alerts = await checkPriceAlerts(admin).catch((err) => (console.error("Price alerts failed:", err), null));
+
+  // Step 6: the Telegram account review, last because it's another AI call (best effort).
   const telegram =
     sendEmails && telegramConfigured()
-      ? await sendSummary(admin, "morning", emailed > 0).catch((err) => (console.error("Morning Telegram message failed:", err), false))
+      ? await sendReview(admin, "morning").catch((err) => (console.error("Morning Telegram review failed:", err), false))
       : false;
-
-  // Step 6: price alerts from the Charts page (never blocks the digests above).
-  const alerts = await checkPriceAlerts(admin).catch((err) => (console.error("Price alerts failed:", err), null));
 
   return NextResponse.json({ ok: errors === 0, synced, emailed, telegram, errors, tickers: distinctTickers.length, alerts });
 }

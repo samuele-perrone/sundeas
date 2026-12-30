@@ -34,7 +34,10 @@ async function t212Fetch<T>(apiKey: string, path: string, retries = 3, apiSecret
     next: { revalidate: 0 },
   })
   if (res.status === 429 && retries > 0) {
-    const retryAfter = Number(res.headers.get('retry-after') ?? 5)
+    // Trading 212 says when the limit resets (unix seconds); its limits last up to a minute.
+    const reset = Number(res.headers.get('x-ratelimit-reset'))
+    const wait = Number(res.headers.get('retry-after')) || (reset ? reset - Date.now() / 1000 + 1 : 5)
+    const retryAfter = Math.min(60, Math.max(1, wait))
     await new Promise((r) => setTimeout(r, retryAfter * 1000))
     return t212Fetch<T>(apiKey, path, retries - 1, apiSecret)
   }
