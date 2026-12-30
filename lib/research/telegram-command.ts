@@ -1,6 +1,6 @@
 import { escapeDeep } from "@/lib/emails/escape";
 import type { RankedDip } from "./dip-list";
-import { SIGNAL_LABEL } from "./signals";
+import { signalWord, verdict, VERDICT_ICON } from "./telegram-verdict";
 
 /** Pure parts of the Telegram replies: understanding the message and formatting the list. */
 
@@ -35,7 +35,7 @@ export const FOOTER = "<i>This is not financial advice. Past performance is not 
 
 export const HELP = `<b>What you can ask</b>
 <b>dips</b>: today's list with both signals
-<b>better</b>: only the companies where News and Price are both looking better
+<b>buy</b>: only the dips where news and chart are both positive
 <b>portfolio</b>: what your Trading 212 account is worth and how it's doing
 <b>trades</b>: your latest trades and results
 Or ask anything about markets, e.g. <b>what do you think of the UK100?</b>, <b>gold or S&amp;P 500?</b>, <b>why is AMD down?</b>, <b>how have my US shares done?</b>
@@ -44,12 +44,11 @@ I remember our last 20 messages, for up to 30 days. Send <b>forget</b> to clear 
 
 I look up live prices, statistics and news, so questions can take up to a minute.`;
 
-const ICON = { "both-buy": "🟢", "both-sell": "🔴", mixed: "⚪", pending: "⚪" } as const;
-
 export function listMessage(dips: RankedDip[], title: string, updated: string): string {
   const lines = dips.map((d) => {
     const r = escapeDeep(d.row);
-    return `${ICON[d.overall]} <b>${r.ticker}</b> ${r.name} −${r.drawdownPct.toFixed(0)}% · News ${d.news ? SIGNAL_LABEL[d.news] : "?"} · Price ${SIGNAL_LABEL[d.trend]}`;
+    const v = verdict(d.news, d.trend);
+    return `${VERDICT_ICON[v]} <b>${v === "HOLD" ? "WAIT" : v} ${r.ticker}</b> ${r.name} −${r.drawdownPct.toFixed(0)}% · news ${signalWord(d.news)}, chart ${signalWord(d.trend)}`;
   });
   return `<b>${title}</b>\n${updated}\n\n${lines.join("\n") || "None right now."}\n\n${FOOTER}`;
 }

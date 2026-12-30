@@ -1,10 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadAccount, type Account } from "@/lib/t212-history";
-import type { MarketMover } from "./market-movers";
 import type { Snapshot } from "./telegram-portfolio";
 
 /** The owner's Trading 212 account (the bot has a single user: the superadmin). */
-export async function loadMine(admin: SupabaseClient): Promise<{ account: Account; snapshots: Snapshot[]; briefing: string; movers: MarketMover[] } | null> {
+export async function loadMine(admin: SupabaseClient): Promise<{ account: Account; snapshots: Snapshot[]; briefing: string } | null> {
   const { data: owner } = await admin.from("profiles").select("id").eq("role", "superadmin").limit(1).maybeSingle();
   if (!owner) return null;
   const { data: portfolio } = await admin
@@ -15,7 +14,7 @@ export async function loadMine(admin: SupabaseClient): Promise<{ account: Accoun
     admin.from("portfolio_snapshots").select("taken_on, total_value, net_deposits").eq("portfolio_id", portfolio.id).order("taken_on", { ascending: false }).limit(120),
     admin.from("insights").select("market_context").eq("portfolio_id", portfolio.id).order("generated_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
-  const saved = insight?.market_context as { holdingSignals?: unknown; marketMovers?: MarketMover[] } | null;
+  const saved = insight?.market_context as { holdingSignals?: unknown } | null;
   const signals = saved?.holdingSignals;
-  return { account, snapshots: (snapshots ?? []) as Snapshot[], briefing: signals ? JSON.stringify(signals).slice(0, 3000) : "", movers: saved?.marketMovers ?? [] };
+  return { account, snapshots: (snapshots ?? []) as Snapshot[], briefing: signals ? JSON.stringify(signals).slice(0, 3000) : "" };
 }

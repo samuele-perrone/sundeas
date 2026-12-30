@@ -103,16 +103,23 @@ export async function marketStats(symbol: string): Promise<{ text: string; found
   };
 }
 
-export interface Move { date: string; pct: number }
+export interface Move { date: string; pct: number; price: number; week: number | null; low: number }
 
-/** The change on the latest trading day (which may still be going on), with that day's local date. */
+/** Price, yearly low, week's change and the change on the latest trading day (which may still be going on), with that day's local date. */
 export async function lastMove(symbol: string): Promise<Move | null> {
-  const { body } = await yahoo<Chart>(`/v8/finance/chart/${encodeURIComponent(symbol)}?range=1mo&interval=1d`);
+  const { body } = await yahoo<Chart>(`/v8/finance/chart/${encodeURIComponent(symbol)}?range=1y&interval=1d`);
   const r = body?.chart.result?.[0];
   const closes = r?.indicators.quote[0].close ?? [];
   const days = (r?.timestamp ?? []).flatMap((t, i): Day[] =>
     closes[i] ? [{ date: new Date((t + (r!.meta.gmtoffset ?? 0)) * 1000).toISOString().slice(0, 10), close: closes[i]! }] : []
   );
   if (days.length < 2) return null;
-  return { date: days.at(-1)!.date, pct: pct(days.at(-2)!.close, days.at(-1)!.close) };
+  const price = days.at(-1)!.close;
+  return {
+    date: days.at(-1)!.date,
+    pct: pct(days.at(-2)!.close, price),
+    price,
+    week: days.length > 5 ? pct(days.at(-6)!.close, price) : null,
+    low: Math.min(...days.map((d) => d.close)),
+  };
 }

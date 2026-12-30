@@ -28,7 +28,7 @@
     "telegram-evening": {
       "schedule": "15 21 * * 1-5",
       "timezone": "Europe/London",
-      "path": "/api/telegram-summary",
+      "path": "/api/telegram-review",
       "requestMethod": "GET"
     },
     "account-review": {

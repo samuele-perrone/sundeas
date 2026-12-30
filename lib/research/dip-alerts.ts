@@ -1,7 +1,8 @@
 import { escapeDeep } from "@/lib/emails/escape";
 import type { RankedDip } from "./dip-list";
 import type { DipScanRow } from "./dip-scan";
-import { SIGNAL_LABEL, TREND_TEST_NOTE, trendSignal, type Overall } from "./signals";
+import { trendSignal, type Overall } from "./signals";
+import { RULE_NOTE, signalLines, verdict, VERDICT_ICON } from "./telegram-verdict";
 
 /** Pure logic for the 4-hourly Telegram check (`dip-watch.ts` does the fetching and sending). */
 
@@ -63,11 +64,11 @@ const FOOTER = "This is not financial advice. Past performance is not a guarante
 
 function block(d: RankedDip, appUrl: string): string {
   const r = escapeDeep(d.row);
+  const v = verdict(d.news, d.trend);
   return [
-    `${d.overall === "both-buy" ? "🟢" : "🔴"} <b>${r.name} (${r.ticker})</b>: ${d.label}`,
+    `${VERDICT_ICON[v]} <b>${v} ${r.ticker}</b> ${r.name}`,
     `$${r.price.toFixed(2)}, ${r.drawdownPct.toFixed(0)}% below its 1-year high`,
-    `News: ${d.news ? SIGNAL_LABEL[d.news] : "Not checked"}${r.newsReason ? `. ${r.newsReason}` : ""}`,
-    `Price: ${SIGNAL_LABEL[d.trend]}${r.trendReason ? `. ${r.trendReason}` : ""}`,
+    signalLines(d.news, r.newsReason, d.trend, r.trendReason),
     `<a href="${appUrl}/dip-finder?t=${encodeURIComponent(d.row.ticker)}">See the full check</a>`,
   ].join("\n");
 }
@@ -83,6 +84,6 @@ export function alertMessages(changes: RankedDip[], appUrl: string, title: strin
     }
     current += `\n\n${b}`;
   }
-  messages.push(`${current}\n\n<i>${TREND_TEST_NOTE} ${FOOTER}</i>`);
+  messages.push(`${current}\n\n<i>${RULE_NOTE} ${FOOTER}</i>`);
   return messages;
 }

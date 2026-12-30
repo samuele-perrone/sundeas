@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { buildReview, sendReview, slotFor } from "@/lib/research/telegram-review";
 import { telegramConfigured } from "@/lib/telegram";
 
-// Schedule (vercel.json): 12:00 and 19:00 UK. The 07:00 one is sent by /api/sync-portfolios after the email.
+// Schedule (vercel.json): 12:00 and 19:00 UK, and 21:15 on weekdays. The 07:00 one is sent by /api/sync-portfolios after the email.
 // ?send=0 returns the text without sending it.
 export const maxDuration = 300;
 
