@@ -24,6 +24,12 @@
       "timezone": "Europe/London",
       "path": "/api/dip-watch",
       "requestMethod": "GET"
+    },
+    "telegram-evening": {
+      "schedule": "15 21 * * 1-5",
+      "timezone": "Europe/London",
+      "path": "/api/telegram-summary",
+      "requestMethod": "GET"
     }
   }
 }

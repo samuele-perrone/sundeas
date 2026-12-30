@@ -6,9 +6,9 @@ import { FOOTER } from "./telegram-command";
 
 export interface Snapshot { taken_on: string; total_value: number; net_deposits: number }
 
-const gbp = (n: number) => `£${Math.abs(n).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const signed = (n: number) => `${n < 0 ? "−" : "+"}${gbp(n)}`;
-const pct = (n: number | null) => (n == null ? "" : ` (${n < 0 ? "−" : "+"}${Math.abs(n).toFixed(1)}%)`);
+export const gbp = (n: number) => `£${Math.abs(n).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export const signed = (n: number) => `${n < 0 ? "−" : "+"}${gbp(n)}`;
+export const pct = (n: number | null) => (n == null ? "" : ` (${n < 0 ? "−" : "+"}${Math.abs(n).toFixed(1)}%)`);
 const date = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/London" });
 
 export function progressLines(a: Account, snapshots: Snapshot[]): string[] {

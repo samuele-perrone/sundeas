@@ -7,9 +7,9 @@ import { marketStats } from "@/lib/market-stats";
 import { rankDips } from "./dip-list";
 import { UNIVERSE, type DipScanRow } from "./dip-scan";
 import { fetchDipNews } from "./dip-signals";
-import { loadAccount, type Account } from "@/lib/t212-history";
 import { combine } from "./signals";
-import { accountFacts, portfolioMessage, tradesMessage, type Snapshot } from "./telegram-portfolio";
+import { loadMine } from "./telegram-account";
+import { accountFacts, portfolioMessage, tradesMessage } from "./telegram-portfolio";
 import { FOOTER, HELP, listMessage, mentioned, parseCommand, type Command } from "./telegram-command";
 import { forget, transcript, type Remembered } from "./telegram-memory";
 
@@ -52,22 +52,6 @@ const statsTool: ClientTool = {
     return parts.join("\n\n");
   },
 };
-
-/** The owner's Trading 212 account (the bot has a single user: the superadmin). */
-async function loadMine(admin: SupabaseClient): Promise<{ account: Account; snapshots: Snapshot[]; briefing: string } | null> {
-  const { data: owner } = await admin.from("profiles").select("id").eq("role", "superadmin").limit(1).maybeSingle();
-  if (!owner) return null;
-  const { data: portfolio } = await admin
-    .from("portfolios").select("id, t212_api_key, t212_api_secret").eq("user_id", owner.id).eq("source", "trading212").maybeSingle();
-  if (!portfolio?.t212_api_key) return null;
-  const [account, { data: snapshots }, { data: insight }] = await Promise.all([
-    loadAccount(portfolio),
-    admin.from("portfolio_snapshots").select("taken_on, total_value, net_deposits").eq("portfolio_id", portfolio.id).order("taken_on", { ascending: false }).limit(120),
-    admin.from("insights").select("market_context").eq("portfolio_id", portfolio.id).order("generated_at", { ascending: false }).limit(1).maybeSingle(),
-  ]);
-  const signals = (insight?.market_context as { holdingSignals?: unknown } | null)?.holdingSignals;
-  return { account, snapshots: (snapshots ?? []) as Snapshot[], briefing: signals ? JSON.stringify(signals).slice(0, 3000) : "" };
-}
 
 export async function telegramReply(
   admin: SupabaseClient,

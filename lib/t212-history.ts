@@ -1,13 +1,15 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getAccountSummary, getDividends, getOrders, getPortfolio, getTransactions, displayTicker, type T212Order, type T212Position, type T212Summary } from "./t212";
 import { positionCurrency, toGbp, type Rates } from "./t212-convert";
+import { exchangeFor } from "./market-hours";
 import { gbpRate } from "./t212-sync";
 
 /** The user's Trading 212 account, read live: what they hold, what they've traded and how it's going. All in GBP. */
 
 export interface Trade { date: string; ticker: string; name: string; side: "BUY" | "SELL"; quantity: number; price: number; currency: string; amount: number; realised: number | null }
 export interface TickerRecord { ticker: string; name: string; bought: number; sold: number; realised: number; trades: number; first: string; last: string }
-export interface HoldingNow { ticker: string; name: string; value: number; gain: number; gainPct: number | null; since: string; boughtAt: string; priceNow: string }
+export interface HoldingNow { ticker: string; symbol: string | null; // Yahoo Finance symbol, when the exchange is known
+  name: string; value: number; gain: number; gainPct: number | null; since: string; boughtAt: string; priceNow: string }
 export interface Account {
   totalValue: number;
   cash: number;
@@ -90,6 +92,7 @@ export function buildAccount(
         const ticker = displayTicker(p.ticker);
         return {
           ticker,
+          symbol: { LSE: `${ticker}.L`, US: ticker, none: null }[exchangeFor(p.ticker)?.id ?? "none"],
           name: trades.find((t) => t.ticker === ticker)?.name ?? ticker,
           value,
           gain: p.ppl,

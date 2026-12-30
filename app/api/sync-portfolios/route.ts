@@ -9,6 +9,8 @@ import { createIdeaContextLoader } from "@/lib/idea-context";
 import { marketHoursLine } from "@/lib/market-hours";
 import { checkPriceAlerts } from "@/lib/price-alerts";
 import { gatherMoverCandidates, pickMarketMovers } from "@/lib/research/market-movers";
+import { sendSummary } from "@/lib/research/telegram-summary";
+import { telegramConfigured } from "@/lib/telegram";
 import { loadDipDigest, type DipDigest } from "@/lib/research/dip-digest";
 import { exchangeFor } from "@/lib/market-hours";
 import { dailyDigestEmail } from "@/lib/emails/daily-digest";
@@ -238,8 +240,14 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  // Step 5: price alerts from the Charts page (never blocks the digests above).
+  // Step 5: the short Telegram version, sent with the email (best effort).
+  const telegram =
+    sendEmails && telegramConfigured()
+      ? await sendSummary(admin, "morning", emailed > 0).catch((err) => (console.error("Morning Telegram message failed:", err), false))
+      : false;
+
+  // Step 6: price alerts from the Charts page (never blocks the digests above).
   const alerts = await checkPriceAlerts(admin).catch((err) => (console.error("Price alerts failed:", err), null));
 
-  return NextResponse.json({ ok: errors === 0, synced, emailed, errors, tickers: distinctTickers.length, alerts });
+  return NextResponse.json({ ok: errors === 0, synced, emailed, telegram, errors, tickers: distinctTickers.length, alerts });
 }
