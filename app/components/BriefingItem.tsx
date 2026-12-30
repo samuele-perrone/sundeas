@@ -1,6 +1,6 @@
 import IdeaOutlookPanel from "@/app/components/IdeaOutlook";
 import MarketHours from "@/app/components/MarketHours";
-import SignalBadge from "@/app/components/SignalBadge";
+import HoldBadge from "@/app/components/HoldBadge";
 import type { IdeaOutlook } from "@/lib/insights";
 
 /**
@@ -20,7 +20,7 @@ export default function BriefingItem({
   name,
   subtitle,
   marketTicker,
-  verdict,
+  held,
   body,
   outlook,
 }: {
@@ -29,7 +29,7 @@ export default function BriefingItem({
   name: string;
   subtitle?: string | null;
   marketTicker?: string | null;
-  verdict?: "BUY" | "SELL" | "HOLD";
+  held?: boolean;
   body?: string | null;
   outlook?: IdeaOutlook | null;
 }) {
@@ -43,7 +43,7 @@ export default function BriefingItem({
           </span>
         )}
         <h3 className="text-base font-bold text-[var(--foreground)]">{name}</h3>
-        {verdict && <SignalBadge verdict={verdict} />}
+        {held && <HoldBadge />}
       </div>
       {subtitle && <p className="text-sm text-[var(--muted)]">{subtitle}</p>}
       {marketTicker && <MarketHours ticker={marketTicker} className="mt-0.5 flex" />}

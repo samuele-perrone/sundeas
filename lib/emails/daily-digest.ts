@@ -1,7 +1,7 @@
 import { displayTicker } from "@/lib/t212";
 import { escapeDeep, safeUrl } from "@/lib/emails/escape";
 import { marketHoursLine } from "@/lib/market-hours";
-import { TREND_TEST_NOTE, VERDICT_LABEL } from "@/lib/research/signals";
+import { RULE_NOTE, type DipLabel } from "@/lib/research/buy-rule";
 import type { DipDigest } from "@/lib/research/dip-digest";
 import type { HoldingSummary, PortfolioInsight, HoldingSignal } from "@/lib/insights";
 
@@ -27,24 +27,14 @@ export function dailyDigestEmail(input: DigestInput) {
     (insight.holdingSignals ?? []).map((s) => [displayTicker(s.ticker).toUpperCase(), s])
   );
 
-  const SIGNAL_STYLE: Record<string, { bg: string; color: string }> = {
-    BUY:  { bg: "#d1fae5", color: "#065f46" },
-    SELL: { bg: "#fee2e2", color: "#991b1b" },
-    HOLD: { bg: "#fef3c7", color: "#92400e" },
-  };
-
   const holdingRows = holdings
     .map((h) => {
       const isTracked = h.allocationPct != null && h.pnlPct != null;
       const pnlColour = isTracked && h.pnlPct! >= 0 ? "#059669" : "#dc2626";
-      const sig = signalMap.get(displayTicker(h.ticker).toUpperCase());
-      const sigStyle = sig ? SIGNAL_STYLE[sig.verdict] : null;
-      const signalBadge = sig && sigStyle
-        ? `<span style="display:inline-block;margin-left:6px;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700;background:${sigStyle.bg};color:${sigStyle.color};">${VERDICT_LABEL[sig.verdict]}</span>`
-        : "";
+      const badge = isTracked ? ` ${labelHtml("HOLD")}` : "";
       return `
       <tr style="border-bottom:1px solid #e1e7f0;">
-        <td style="padding:10px 0;font-size:13px;color:#0b1730;font-weight:600;">${h.name}${signalBadge}</td>
+        <td style="padding:10px 0;font-size:13px;color:#0b1730;font-weight:600;">${h.name}${badge}</td>
         <td style="padding:10px 0;font-size:13px;color:#5b6b82;text-align:right;">${isTracked ? `${h.allocationPct!.toFixed(1)}%` : "watching"}</td>
         <td style="padding:10px 0;font-size:13px;color:${pnlColour};text-align:right;">${isTracked ? `${h.pnlPct! >= 0 ? "+" : "−"}${Math.abs(h.pnlPct!).toFixed(1)}%` : "—"}</td>
       </tr>`;
@@ -59,7 +49,7 @@ export function dailyDigestEmail(input: DigestInput) {
       briefingItemHtml({
         index: i + 1,
         name: h.name,
-        badge: SIGNAL_STYLE[sig.verdict] ? { text: VERDICT_LABEL[sig.verdict], ...SIGNAL_STYLE[sig.verdict] } : undefined,
+        label: h.quantity != null ? "HOLD" : undefined,
         marketLine: h.marketHours ?? null,
         body: sig.rationale,
         outlook: sig.upside && sig.risks && sig.tone
@@ -133,7 +123,7 @@ export function dailyDigestEmail(input: DigestInput) {
           <p style="margin:0 0 4px;font-size:11px;font-weight:700;color:#1e3a8a;text-transform:uppercase;letter-spacing:.08em;">Your holdings: what could move them</p>
           <p style="margin:0 0 16px;font-size:12px;color:#5b6b82;">Market times in UK time, as of sending</p>
           ${holdingItems}
-          <p style="margin:0;font-size:11px;color:#5b6b82;">Signals are educational, not personal recommendations. This is not financial advice. Past performance is not a guarantee of future results.</p>
+          <p style="margin:0;font-size:11px;color:#5b6b82;">Everything you own shows HOLD, because no signal for selling has passed a test. This is not financial advice. Past performance is not a guarantee of future results.</p>
         </td></tr>
 
         <!-- Spacer -->
@@ -156,11 +146,11 @@ export function dailyDigestEmail(input: DigestInput) {
         <tr><td style="background:#fff;border:1px solid #e1e7f0;border-radius:16px;padding:24px 28px;">
           <p style="margin:0 0 4px;font-size:11px;font-weight:700;color:#1e3a8a;text-transform:uppercase;letter-spacing:.08em;">Today's dips (${dips.list.length})</p>
           <p style="margin:0 0 10px;font-size:12px;color:#5b6b82;">Prices as of ${new Date(dips.scannedOn).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}. Well-known US companies 15% or more below their 1-year high.</p>
-          <p style="margin:0 0 6px;padding:10px 12px;border-radius:8px;background:#f6f8fb;font-size:12px;line-height:1.6;color:#5b6b82;">Each company gets two signals: <strong style="color:#0b1730;">News</strong> and <strong style="color:#0b1730;">Price trend</strong>. <strong style="color:#065f46;">Both looking better</strong> = worth a closer look · <strong style="color:#92400e;">mixed</strong> = wait · <strong style="color:#991b1b;">both looking worse</strong> = be careful. ${TREND_TEST_NOTE}</p>
+          <p style="margin:0 0 6px;padding:10px 12px;border-radius:8px;background:#f6f8fb;font-size:12px;line-height:1.6;color:#5b6b82;">${escapeDeep(RULE_NOTE)}</p>
           ${dips.list.map((d) => dipRowHtml(d, appUrl)).join("")}
-          ${dips.items.length ? `<p style="margin:22px 0 14px;font-size:11px;font-weight:700;color:#1e3a8a;text-transform:uppercase;letter-spacing:.08em;">A closer look at the best ${dips.items.length}</p>` : ""}
+          ${dips.items.length ? `<p style="margin:22px 0 14px;font-size:11px;font-weight:700;color:#1e3a8a;text-transform:uppercase;letter-spacing:.08em;">A closer look at ${dips.items.length === 1 ? "the BUY" : `${dips.items.length} BUYs`}</p>` : ""}
           ${dips.items.map((d, i) => dipItemHtml(d, i + 1, appUrl)).join("")}
-          <p style="margin:0;font-size:11px;color:#5b6b82;">Passing the checks doesn't mean the price will rise. This is not financial advice. Past performance is not a guarantee of future results.</p>
+          <p style="margin:0;font-size:11px;color:#5b6b82;">Passing the rule doesn't mean the price will rise. This is not financial advice. Past performance is not a guarantee of future results.</p>
         </td></tr>
 
         <!-- Spacer -->
@@ -235,7 +225,7 @@ function briefingItemHtml(item: {
   ticker?: string | null;
   name: string;
   subtitle?: string | null;
-  badge?: { text: string; bg: string; color: string };
+  label?: DipLabel;
   marketLine?: string | null;
   body?: string | null;
   outlook?: { tone: string; upside: string; risks: string; trend7d: number | null; trend30d: number | null } | null;
@@ -244,7 +234,7 @@ function briefingItemHtml(item: {
   const o = item.outlook;
   return `
           <div style="margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid #e1e7f0;">
-            <p style="margin:0 0 4px;font-size:15px;font-weight:700;color:#0b1730;">${item.index}. ${item.ticker ? `<span style="display:inline-block;margin-right:6px;padding:1px 7px;border-radius:6px;background:#eef2fa;color:#1e3a8a;font-size:12px;font-weight:700;">${item.ticker}</span>` : ""}${item.name}${item.badge ? ` <span style="display:inline-block;margin-left:6px;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700;vertical-align:middle;background:${item.badge.bg};color:${item.badge.color};">${item.badge.text}</span>` : ""}</p>
+            <p style="margin:0 0 4px;font-size:15px;font-weight:700;color:#0b1730;">${item.index}. ${item.ticker ? `<span style="display:inline-block;margin-right:6px;padding:1px 7px;border-radius:6px;background:#eef2fa;color:#1e3a8a;font-size:12px;font-weight:700;">${item.ticker}</span>` : ""}${item.name}${item.label ? ` ${labelHtml(item.label)}` : ""}</p>
             ${item.subtitle ? `<p style="margin:0 0 2px;font-size:13px;color:#5b6b82;">${item.subtitle}</p>` : ""}
             ${item.marketLine ? `<p style="margin:0 0 6px;font-size:12px;color:#5b6b82;">${item.marketLine}</p>` : ""}
             ${item.body ? `<p style="margin:0;font-size:14px;line-height:1.6;color:#5b6b82;">${item.body}</p>` : ""}
@@ -280,51 +270,36 @@ function moverHtml(m: NonNullable<PortfolioInsight["marketMovers"]>[number], ind
           </div>`;
 }
 
-const DIP_STYLE: Record<string, { bg: string; color: string }> = {
-  confirmed: { bg: "#d1fae5", color: "#065f46" },
-  wait: { bg: "#fef3c7", color: "#92400e" },
-  avoid: { bg: "#fee2e2", color: "#991b1b" },
-  "not-a-dip": { bg: "#eef2fa", color: "#1e3a8a" },
+const LABEL_STYLE: Record<DipLabel, string> = {
+  BUY: "background:#d1fae5;color:#065f46;",
+  HOLD: "background:#fef3c7;color:#92400e;",
+  WAIT: "background:#eef2f7;color:#334155;",
 };
-
-const OVERALL_COLOUR: Record<string, string> = { "both-buy": "#065f46", mixed: "#92400e", "both-sell": "#991b1b", pending: "#5b6b82" };
+const labelHtml = (label: DipLabel) =>
+  `<span style="display:inline-block;padding:1px 7px;border-radius:5px;font-size:11px;font-weight:700;vertical-align:middle;${LABEL_STYLE[label]}">${label}</span>`;
 
 /** One line of "Today's dips": same content as the Dip finder list. */
 function dipRowHtml(d: DipDigest["list"][number], appUrl: string) {
   return `
           <div style="padding:11px 0;border-bottom:1px solid #e1e7f0;">
-            <a href="${appUrl}/dip-finder?t=${encodeURIComponent(d.ticker)}" style="color:#0b1730;text-decoration:none;font-size:14px;font-weight:700;">${d.name}</a>
-            <span style="font-size:12px;color:#5b6b82;"> ${d.ticker} · ${d.drawdownPct.toFixed(0)}% below its 1-year high</span>
-            <div style="margin-top:5px;">${sig("News", d.news)} ${sig("Price", d.trend)}</div>
-            <div style="margin-top:5px;font-size:13px;font-weight:700;color:${OVERALL_COLOUR[d.overall]};">${d.label}</div>
+            ${labelHtml(d.label)} <a href="${appUrl}/dip-finder?t=${encodeURIComponent(d.ticker)}" style="color:#0b1730;text-decoration:none;font-size:14px;font-weight:700;">${d.name}</a> <span style="font-size:12px;color:#5b6b82;">${d.ticker}</span>
+            <div style="margin-top:4px;font-size:13px;color:#0b1730;">${d.trend}</div>
+            <div style="margin-top:2px;font-size:12px;line-height:1.5;color:#5b6b82;">${d.news}</div>
           </div>`;
 }
 
-/** One checked dip, same wording as the Dip finder page. */
+/** One BUY in more detail, from the same check as the Dip finder page. */
 function dipItemHtml(d: DipDigest["items"][number], index: number, appUrl: string) {
-  const st = DIP_STYLE[d.verdict] ?? DIP_STYLE.wait;
   const growth =
     d.revenueGrowthYoY != null ? ` · sales ${d.revenueGrowthYoY >= 0 ? "up" : "down"} ${Math.abs(d.revenueGrowthYoY).toFixed(0)}% on last year` : "";
   return `
           <div style="margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid #e1e7f0;">
-            <p style="margin:0 0 4px;font-size:15px;font-weight:700;color:#0b1730;">${index}. ${d.name} <span style="font-weight:400;color:#5b6b82;">${d.ticker}</span></p>
-            <p style="margin:0 0 8px;font-size:13px;color:#0b1730;"><strong>${d.drawdownPct.toFixed(0)}% cheaper</strong> than its 1-year high<span style="color:#5b6b82;">${growth}</span></p>
-            <p style="margin:0 0 6px;font-size:14px;font-weight:700;color:#0b1730;">${d.overallLabel}</p>
-            <p style="margin:0 0 4px;font-size:13px;line-height:1.6;color:#0b1730;">${sig("News", d.news)} ${d.newsReason ?? ""}</p>
-            <p style="margin:0 0 6px;font-size:13px;line-height:1.6;color:#0b1730;">${sig("Price trend", d.trend)} ${d.trendReason}</p>
-            <p style="margin:0;font-size:12px;line-height:1.6;color:#5b6b82;"><span style="display:inline-block;padding:1px 6px;border-radius:4px;font-weight:700;background:${st.bg};color:${st.color};">${d.title}</span> ${d.explanation}</p>
+            <p style="margin:0 0 4px;font-size:15px;font-weight:700;color:#0b1730;">${index}. ${d.name} <span style="font-weight:400;color:#5b6b82;">${d.ticker}</span> ${labelHtml("BUY")}</p>
+            <p style="margin:0 0 4px;font-size:13px;color:#0b1730;">${d.trend}<span style="color:#5b6b82;">${growth}</span></p>
+            <p style="margin:0;font-size:13px;line-height:1.6;color:#5b6b82;">${d.news}</p>
+            ${d.redFlags.length ? `<p style="margin:6px 0 0;font-size:13px;line-height:1.6;color:#991b1b;"><strong>Worth knowing:</strong> ${d.redFlags.join(" ")}</p>` : ""}
             ${d.upside ? `<p style="margin:8px 0 0;font-size:13px;line-height:1.6;color:#0b1730;"><strong>Why it could rise:</strong> ${d.upside}</p>` : ""}
             ${d.risks ? `<p style="margin:6px 0 0;font-size:13px;line-height:1.6;color:#0b1730;"><strong>What could keep it falling:</strong> ${d.risks}</p>` : ""}
             <p style="margin:8px 0 0;font-size:13px;"><a href="${appUrl}/dip-finder?t=${encodeURIComponent(d.ticker)}" style="color:#1e3a8a;font-weight:600;">See the full check →</a></p>
           </div>`;
-}
-
-const SIG_STYLE: Record<string, { bg: string; color: string; text: string }> = {
-  buy: { bg: "#d1fae5", color: "#065f46", text: "▲ Looking better" },
-  sell: { bg: "#fee2e2", color: "#991b1b", text: "▼ Looking worse" },
-  neutral: { bg: "#eef2f7", color: "#334155", text: "● Neutral" },
-};
-function sig(label: string, s: string | null) {
-  const st = s ? SIG_STYLE[s] : { bg: "#eef2f7", color: "#5b6b82", text: "not checked" };
-  return `<span style="display:inline-block;padding:1px 7px;border-radius:5px;font-size:12px;font-weight:700;background:${st.bg};color:${st.color};">${label}: ${st.text}</span>`;
 }

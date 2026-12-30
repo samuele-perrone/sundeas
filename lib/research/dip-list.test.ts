@@ -3,11 +3,10 @@ import { it } from "node:test";
 import { rankDips } from "./dip-list";
 import type { DipScanRow } from "./dip-scan";
 
-const row = (ticker: string, drawdownPct: number, trend: DipScanRow["trend"], newsSignal?: DipScanRow["newsSignal"]) =>
-  ({ ticker, name: ticker, drawdownPct, trend, newsSignal, preVerdict: "wait", stillFalling: false }) as DipScanRow;
+const row = (ticker: string, drawdownPct: number, avg200: number) =>
+  ({ ticker, name: ticker, price: 100 - drawdownPct, drawdownPct, longTerm: { high: 100, avg200 } }) as DipScanRow;
 
-it("ranks both-buy first, then mixed by size of drop, both-sell last, and drops small dips", () => {
-  const r = rankDips([row("AMD", 31, "sell", "sell"), row("JPM", 20, "buy", "neutral"), row("MSFT", 17, "buy", "buy"), row("MSTR", 68, "buy", "sell"), row("KO", 5, "buy", "buy")]);
-  assert.deepEqual(r.map((x) => x.row.ticker), ["MSFT", "MSTR", "JPM", "AMD"]);
-  assert.equal(r[0].overall, "both-buy");
+it("puts BUYs first, then what's owned, then the rest by size of drop, and leaves out small dips", () => {
+  const r = rankDips([row("DOWN", 60, 90), row("OWNED", 20, 50), row("BUY1", 17, 50), row("SMALL", 5, 50), row("DOWN2", 30, 90)], ["OWNED"]);
+  assert.deepEqual(r.map((x) => `${x.row.ticker} ${x.label}`), ["BUY1 BUY", "OWNED HOLD", "DOWN WAIT", "DOWN2 WAIT"]);
 });

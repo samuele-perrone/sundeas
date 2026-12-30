@@ -1,7 +1,6 @@
 import { escapeDeep } from "@/lib/emails/escape";
 import type { DipScanRow } from "./dip-scan";
-import { trendSignal } from "./signals";
-import { HOLD_DAYS, isBuy, newsLine, RULE_NOTE, trendLine } from "./telegram-verdict";
+import { HOLD_DAYS, isBuy, newsLine, RULE_NOTE, trendLine } from "./buy-rule";
 
 /** Pure logic for the 4-hourly Telegram check (`dip-watch.ts` does the fetching and sending). */
 
@@ -43,7 +42,6 @@ export function withQuote(row: DipScanRow, quote: { price: number; dayChangePct:
   const return5d = row.return5d == null ? null : ((1 + row.return5d / 100) * (quote.price / row.price) - 1) * 100;
   const high52w = Math.max(row.high52w, quote.price);
   const low52w = row.low52w == null ? undefined : Math.min(row.low52w, quote.price);
-  const t = trendSignal({ price: quote.price, low: low52w ?? 0, dayChangePct: quote.dayChangePct, return5d });
   return {
     ...row,
     price: quote.price,
@@ -52,8 +50,6 @@ export function withQuote(row: DipScanRow, quote: { price: number; dayChangePct:
     high52w,
     low52w,
     drawdownPct: ((high52w - quote.price) / high52w) * 100,
-    trend: t.signal,
-    trendReason: t.reason,
   };
 }
 
@@ -80,6 +76,6 @@ export function alertMessages(changes: DipScanRow[], appUrl: string, title: stri
     }
     current += `\n\n${b}`;
   }
-  messages.push(`${current}\n\n<i>${RULE_NOTE} ${FOOTER}</i>`);
+  messages.push(`${current}\n\n<i>${escapeDeep(RULE_NOTE)} ${FOOTER}</i>`);
   return messages;
 }

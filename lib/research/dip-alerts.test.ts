@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import { alertMessages, newBuys, nextStreak, withQuote, type AlertState } from "./dip-alerts";
 import type { DipScanRow } from "./dip-scan";
-import { passesRule } from "./telegram-verdict";
+import { passesRule } from "./buy-rule";
 
 const up = { high: 100, avg200: 70 }; // at 80: a 20% dip, above its average
 const row = (ticker: string, extra: Partial<DipScanRow> = {}) =>
-  ({ ticker, name: ticker, price: 80, dayChangePct: 0, return5d: 0, high52w: 100, low52w: 50, drawdownPct: 20, trend: "neutral", newsSignal: "sell", longTerm: up, preVerdict: "wait", stillFalling: false, ...extra }) as DipScanRow;
+  ({ ticker, name: ticker, price: 80, dayChangePct: 0, return5d: 0, high52w: 100, low52w: 50, drawdownPct: 20, newsSignal: "sell", longTerm: up, ...extra }) as DipScanRow;
 const now = new Date("2026-12-30T16:00:00Z");
 const state = (ticker: string, overall: string, streak = 1, alerted: string | null = null, alerted_at: string | null = null): AlertState => ({ ticker, overall, streak, alerted, alerted_at });
 const changed = (rows: DipScanRow[], s: AlertState[], moved = rows.map((r) => r.ticker)) => newBuys(rows, s, new Set(moved), now).map((r) => r.ticker);
@@ -36,11 +36,10 @@ it("sends one alert per company per holding period", () => {
   assert.deepEqual(changed([row("A")], [state("A", "rule-buy", 1, "both-buy", "2026-12-29T16:00:00Z")]), ["A"]);
 });
 
-it("updates the drop, the week's move and the trend from a live price", () => {
+it("updates the drop, and the week's move from a live price", () => {
   const r = withQuote(row("A", { return5d: 1 }), { price: 84, dayChangePct: 5 });
   assert.equal(r.drawdownPct, 16);
   assert.ok(Math.abs(r.return5d! - 6.05) < 1e-9);
-  assert.equal(r.trend, "buy");
   assert.equal(withQuote(row("A"), { price: 49, dayChangePct: -8 }).low52w, 49);
 });
 

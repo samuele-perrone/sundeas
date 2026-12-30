@@ -1,47 +1,41 @@
+import { passesRule, type LongTerm } from "./buy-rule";
+
 /**
- * "Is this dip worth buying?": the plain-English checklist behind the Charts page.
- *
- * The idea: a price that has dropped can be an opportunity, but only with confirmation that
- * it's likely to recover: it has stopped falling, the news is good, the business is still
- * growing, and the pros (analysts, insiders) agree. Without that, a cheap-looking price can keep
- * falling (a "falling knife"). Deterministic and unit-tested; the AI only judges the news tone.
- * Confirmation improves the odds; it never makes a rise certain.
+ * "Is this dip worth buying?": the plain-English check behind the Dip finder page. The answer comes only from
+ * the tested rule in buy-rule.ts (a big dip that is still in a long-term uptrend). News, sales growth and
+ * analysts are shown as background: they weren't part of the test, so they never change the answer.
  */
 
 export type CheckStatus = "pass" | "fail" | "warn" | "unknown";
 
 export interface DipInputs {
   price: number;
-  dayChangePct: number | null;
-  high: number; // 52-week high (or the highest in the available history for funds)
-  highLabel: string; // "52-week high" | "100-day high"
-  low: number; // matching low
-  return5d: number | null;
+  high: number; // used only when `trend` is missing
+  trend: LongTerm | null; // highest close of the year and 200-day average
   revenueGrowthYoY: number | null; // null for funds / unknown
   analysts: { buy: number; hold: number; sell: number } | null;
   insiderMspr3m: number | null; // >0 net buying, <0 net selling
   newsTone: "positive" | "negative" | "mixed" | "none" | null; // null = not checked yet
   earningsInDays: number | null;
-  chartTurnedUp: boolean; // e.g. broke above its downtrend line, MACD turned up, new 20-day high
-  chartBrokeDown: boolean; // e.g. broke its uptrend line or support, new 20-day low
   isFund: boolean;
 }
 
 export interface Check {
-  id: "dip" | "stopped" | "news" | "growing" | "pros";
+  id: "dip" | "uptrend" | "news" | "growing" | "pros";
   question: string;
   status: CheckStatus;
   answer: string;
 }
 
-export type DipVerdict = "confirmed" | "wait" | "avoid" | "not-a-dip";
+export type DipVerdict = "buy" | "wait" | "not-a-dip" | "fund";
 
 export interface DipResult {
   verdict: DipVerdict;
   title: string;
   explanation: string;
   drawdownPct: number;
-  checks: Check[];
+  rule: Check[]; // these two decide the answer
+  background: Check[]; // information only
   redFlags: string[];
 }
 
@@ -50,66 +44,57 @@ export const DIP_THRESHOLD = 15; // % below the high before we call it a dip
 const p1 = (n: number) => `${Math.abs(n).toFixed(1)}%`;
 
 export function dipCheck(i: DipInputs): DipResult {
-  const drawdownPct = ((i.high - i.price) / i.high) * 100;
+  const high = i.trend?.high ?? i.high;
+  const drawdownPct = Math.max(0, ((high - i.price) / high) * 100);
   const isDip = drawdownPct >= DIP_THRESHOLD;
-  const newLow = i.price <= i.low * 1.01;
-  const bounced = (i.return5d != null && i.return5d > 0) || (i.dayChangePct != null && i.dayChangePct >= 3) || i.chartTurnedUp;
-  const stopped = bounced && !newLow && !i.chartBrokeDown;
+  const fromAverage = i.trend ? (i.price / i.trend.avg200 - 1) * 100 : null;
 
-  const checks: Check[] = [];
-  checks.push({
-    id: "dip",
-    question: "Has the price dropped a lot?",
-    status: isDip ? "pass" : "fail",
-    answer: `${isDip ? "Yes" : "Not really"}: it's ${p1(drawdownPct)} below its ${i.highLabel} (${i.high.toFixed(2)}).`,
-  });
+  const rule: Check[] = [
+    {
+      id: "dip",
+      question: "Has the price dropped at least 15%?",
+      status: isDip ? "pass" : "fail",
+      answer: `${isDip ? "Yes" : "No"}: it's ${p1(drawdownPct)} below its highest price of the past year (${high.toFixed(2)}).`,
+    },
+    {
+      id: "uptrend",
+      question: "Is it still in a long-term uptrend?",
+      status: fromAverage == null ? "unknown" : fromAverage > 0 ? "pass" : "fail",
+      answer:
+        fromAverage == null
+          ? "There aren't enough past prices to tell right now."
+          : `${fromAverage > 0 ? "Yes" : "No"}: it's ${p1(fromAverage)} ${fromAverage > 0 ? "above" : "below"} its average price of the last 200 trading days.`,
+    },
+  ];
 
-  const moves: string[] = [];
-  if (i.dayChangePct != null) moves.push(`${i.dayChangePct >= 0 ? "up" : "down"} ${p1(i.dayChangePct)} today`);
-  if (i.return5d != null) moves.push(`${i.return5d >= 0 ? "up" : "down"} ${p1(i.return5d)} over 5 days`);
-  checks.push({
-    id: "stopped",
-    question: "Has it stopped falling?",
-    status: stopped ? "pass" : newLow || i.chartBrokeDown ? "fail" : "warn",
-    answer: newLow
-      ? `No: it's at its ${i.highLabel.replace("high", "low")} and still dropping (${moves.join(", ")}).`
-      : i.chartBrokeDown
-        ? `No: it just dropped below a price it had been bouncing back from (${moves.join(", ")}).`
-        : stopped
-          ? `Showing signs of turning: ${moves.join(", ")}${i.chartTurnedUp ? ", and the chart has turned up" : ""}.`
-          : `Not yet clear: ${moves.join(", ") || "no recent move data"}.`,
-  });
-
-  checks.push({
-    id: "news",
-    question: "Is there good news behind it?",
-    status: i.newsTone == null ? "unknown" : i.newsTone === "positive" ? "pass" : i.newsTone === "negative" ? "fail" : "warn",
-    answer:
-      i.newsTone == null
-        ? "Not checked yet."
-        : i.newsTone === "positive"
-          ? "Yes: recent news is mostly positive (see below)."
-          : i.newsTone === "negative"
-            ? "No: recent news is mostly negative (see below)."
-            : i.newsTone === "none"
-              ? "No recent company news found."
-              : "Mixed: some good, some bad (see below).",
-  });
-
+  const background: Check[] = [
+    {
+      id: "news",
+      question: "Is the news good?",
+      status: i.newsTone == null ? "unknown" : i.newsTone === "positive" ? "pass" : i.newsTone === "negative" ? "fail" : "warn",
+      answer:
+        i.newsTone == null
+          ? "Not checked yet."
+          : i.newsTone === "positive"
+            ? "Yes: recent news is mostly positive."
+            : i.newsTone === "negative"
+              ? "No: recent news is mostly negative."
+              : i.newsTone === "none"
+                ? "No recent company news found."
+                : "Mixed: some good, some bad.",
+    },
+  ];
   if (!i.isFund) {
-    checks.push({
+    background.push({
       id: "growing",
       question: "Is the company still growing?",
       status: i.revenueGrowthYoY == null ? "unknown" : i.revenueGrowthYoY > 0 ? "pass" : "fail",
       answer:
         i.revenueGrowthYoY == null
           ? "No sales figures available."
-          : i.revenueGrowthYoY > 0
-            ? `Yes: it's selling ${p1(i.revenueGrowthYoY)} more than a year ago, so the price drop isn't because the business is shrinking.`
-            : `No: it's selling ${p1(i.revenueGrowthYoY)} less than a year ago.`,
+          : `${i.revenueGrowthYoY > 0 ? "Yes" : "No"}: it's selling ${p1(i.revenueGrowthYoY)} ${i.revenueGrowthYoY > 0 ? "more" : "less"} than a year ago.`,
     });
   }
-
   if (i.analysts || i.insiderMspr3m != null) {
     const total = i.analysts ? i.analysts.buy + i.analysts.hold + i.analysts.sell : 0;
     const buyShare = total ? i.analysts!.buy / total : null;
@@ -117,7 +102,7 @@ export function dipCheck(i: DipInputs): DipResult {
     if (buyShare != null) parts.push(`${i.analysts!.buy} of ${total} analysts rate it a buy`);
     if (i.insiderMspr3m != null)
       parts.push(i.insiderMspr3m > 0 ? "the company's own executives have been buying its shares lately" : "the company's own executives have been selling its shares lately");
-    checks.push({
+    background.push({
       id: "pros",
       question: "Do professional analysts recommend it?",
       status: buyShare == null ? "unknown" : buyShare >= 0.6 ? "pass" : buyShare < 0.4 ? "fail" : "warn",
@@ -126,35 +111,14 @@ export function dipCheck(i: DipInputs): DipResult {
   }
 
   const redFlags: string[] = [];
-  if (newLow) redFlags.push("Hitting new lows: no sign yet of where the fall stops.");
-  if (i.chartBrokeDown) redFlags.push("It just dropped below a price it had been bouncing back from, which often means more falls.");
   if (i.newsTone === "negative") redFlags.push("Recent news is mostly negative.");
   if (i.revenueGrowthYoY != null && i.revenueGrowthYoY < 0) redFlags.push("Sales are shrinking.");
   if (i.earningsInDays != null && i.earningsInDays >= 0 && i.earningsInDays <= 7)
-    redFlags.push(`Quarterly results ${i.earningsInDays === 0 ? "today" : `in ${i.earningsInDays} day${i.earningsInDays > 1 ? "s" : ""}`}: these often move the price a lot, up or down; many investors wait until after.`);
+    redFlags.push(`Quarterly results ${i.earningsInDays === 0 ? "today" : `in ${i.earningsInDays} day${i.earningsInDays > 1 ? "s" : ""}`}: these often move the price a lot, up or down.`);
 
-  const good = (id: Check["id"]) => checks.find((c) => c.id === id)?.status === "pass";
-  const missing = checks.filter((c) => c.id !== "dip" && c.status !== "pass").map((c) => c.question.replace("?", "").toLowerCase());
-
-  let verdict: DipVerdict;
-  let title: string;
-  let explanation: string;
-  if (!isDip) {
-    verdict = "not-a-dip";
-    title = "Not a dip";
-    explanation = `It's only ${p1(drawdownPct)} below its ${i.highLabel}, so it hasn't really dropped.`;
-  } else if ((newLow || i.chartBrokeDown) && i.newsTone !== "positive") {
-    verdict = "avoid";
-    title = "Avoid for now: still falling";
-    explanation = `It's ${p1(drawdownPct)} cheaper than its high, but it's still dropping with nothing yet pointing to a recovery. Cheap prices can keep getting cheaper (traders call this a "falling knife"); wait until it stops hitting new lows and there's good news.`;
-  } else if (stopped && good("news") && (i.isFund || good("growing")) && i.newsTone != null) {
-    verdict = "confirmed";
-    title = "Looks like a good dip";
-    explanation = `It's ${p1(drawdownPct)} cheaper than its high, it has started to recover, the news is good${i.isFund ? "" : " and the company is still growing"}. That's the set-up you're looking for, though nothing guarantees the price goes up.`;
-  } else {
-    verdict = "wait";
-    title = "Wait: not confirmed yet";
-    explanation = `It's ${p1(drawdownPct)} cheaper than its high, but these checks haven't passed yet: ${missing.join(", ")}.`;
-  }
-  return { verdict, title, explanation, drawdownPct, checks, redFlags };
+  const answer = (verdict: DipVerdict, title: string, explanation: string): DipResult => ({ verdict, title, explanation, drawdownPct, rule, background, redFlags });
+  if (i.isFund) return answer("fund", "The rule is for single companies", "It was tested on large US companies, not funds, so there's no label here. The checks below are for information.");
+  if (passesRule(i.price, i.trend)) return answer("buy", "BUY: passes the rule", "It's a big dip in a share that is still in a long-term uptrend. The rule is about holding for around 3 months, and about 4 in 10 of these still did worse than the S&P 500.");
+  if (!isDip) return answer("not-a-dip", "Not a dip", `It's only ${p1(drawdownPct)} below its highest price of the past year.`);
+  return answer("wait", "WAIT: doesn't pass the rule", fromAverage == null ? "It's a big dip, but there aren't enough past prices to check the long-term trend." : "It's a big dip, but the long-term trend is down.");
 }

@@ -4,7 +4,7 @@ import type { DipScanRow } from "./dip-scan";
 import type { Signal } from "./signals";
 
 /**
- * The BUY rule used in Telegram: a dip in a long-term uptrend, meant to be held about 3 months. The price is at
+ * The BUY rule used everywhere (Dip finder page, email, Telegram): a dip in a long-term uptrend, meant to be held about 3 months. The price is at
  * least 15% below its highest close of the year, but above its average of the last 200 trading days.
  *
  * Why (tested 30 Dec 2026, 10 years of daily prices, 87 of the S&P 100 as it stood around 2015, 13 rules compared):
@@ -24,6 +24,10 @@ export const passesRule = (price: number, t: LongTerm | null | undefined): boole
 
 export const isBuy = (row: DipScanRow) => passesRule(row.price, row.longTerm);
 
+export type DipLabel = "BUY" | "HOLD" | "WAIT";
+/** HOLD for anything the user already owns: there is no tested reason to sell. */
+export const dipLabel = (row: DipScanRow, owned: string[]): DipLabel => (owned.includes(row.ticker) ? "HOLD" : isBuy(row) ? "BUY" : "WAIT");
+
 /** "17% below its high, long-term trend up" */
 export const trendLine = (price: number, t: LongTerm | null | undefined) =>
   t ? `${Math.max(0, (1 - price / t.high) * 100).toFixed(0)}% below its high, long-term trend ${price > t.avg200 ? "up" : "down"}` : "Long-term trend not available right now";
@@ -32,7 +36,7 @@ const WORD: Record<Signal, string> = { buy: "positive", sell: "negative", neutra
 export const newsLine = (news: Signal | null | undefined, reason: string | undefined) => (news ? `News ${WORD[news]}${reason ? `: ${reason}` : ""}` : "News not checked");
 
 export const RULE_NOTE =
-  "BUY = a dip of 15% or more in a share still in a long-term uptrend, to hold about 3 months. In a 10-year test 58% of these beat the S&amp;P 500, against 47% for any share. Promising, not proven. News is for information only.";
+  "BUY = a dip of 15% or more in a large US company still in a long-term uptrend, to hold about 3 months. HOLD = you own it. WAIT = doesn't pass. In a 10-year test 58% of these beat the S&P 500, against 47% for any share. Promising, not proven. News is for information only.";
 
 /** Adds each dip's yearly high and 200-day average. A failed lookup keeps the previous values. */
 export async function addLongTerm(rows: DipScanRow[], minDrawdownPct: number): Promise<DipScanRow[]> {

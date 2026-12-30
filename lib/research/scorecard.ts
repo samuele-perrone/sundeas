@@ -4,7 +4,7 @@ import { history, type Day } from "@/lib/market-stats";
 import { sendTelegram } from "@/lib/telegram";
 import { FOOTER } from "./telegram-command";
 import { plain, remember } from "./telegram-memory";
-import { HOLD_DAYS } from "./telegram-verdict";
+import { HOLD_DAYS } from "./buy-rule";
 
 /**
  * How the BUY labels have done against simply holding VWRP, in pounds with dividends, over the 3 months after each one.

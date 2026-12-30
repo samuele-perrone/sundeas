@@ -1,6 +1,6 @@
 import { escapeDeep } from "@/lib/emails/escape";
 import type { RankedDip } from "./dip-list";
-import { isBuy, trendLine } from "./telegram-verdict";
+import { trendLine } from "./buy-rule";
 
 /** Pure parts of the Telegram replies: understanding the message and formatting the list. */
 
@@ -49,7 +49,7 @@ I look up live prices, statistics and news, so questions can take up to a minute
 export function listMessage(dips: RankedDip[], title: string, updated: string): string {
   const lines = dips.map((d) => {
     const r = escapeDeep(d.row);
-    return `${isBuy(d.row) ? "🟢 <b>BUY" : "🟡 <b>WAIT"} ${r.ticker}</b> ${r.name}: ${trendLine(d.row.price, d.row.longTerm)}`;
+    return `${{ BUY: "🟢", HOLD: "🟡", WAIT: "⚪" }[d.label]} <b>${d.label} ${r.ticker}</b> ${r.name}: ${trendLine(d.row.price, d.row.longTerm)}`;
   });
   return `<b>${title}</b>\n${updated}\n\n${lines.join("\n") || "None right now."}\n\n${FOOTER}`;
 }

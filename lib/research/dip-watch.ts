@@ -5,12 +5,12 @@ import { alertMessages, newBuys, nextStreak, ruleState, withQuote, type AlertSta
 import type { DipScanRow } from "@/lib/research/dip-scan";
 import { applyNewsSignals, fetchDipNews, newsKey } from "@/lib/research/dip-signals";
 import { plain, remember } from "@/lib/research/telegram-memory";
-import { addLongTerm, isBuy, logBuys } from "@/lib/research/telegram-verdict";
+import { addLongTerm, isBuy, logBuys } from "@/lib/research/buy-rule";
 import { sendTelegram } from "@/lib/telegram";
 
 /**
  * Every 4 hours: refresh the latest scan with live prices and new headlines, then send a Telegram
- * message for companies that have passed the BUY rule (telegram-verdict.ts) for two checks in a row. Lighter than
+ * message for companies that have passed the BUY rule (buy-rule.ts) for two checks in a row. Lighter than
  * the morning scan: one quote per company, and Opus only reads news for BUYs whose newest headline changed.
  */
 

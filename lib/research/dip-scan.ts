@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchDipBasics } from "@/lib/finnhub";
-import { dipCheck, DIP_THRESHOLD, type DipVerdict } from "@/lib/research/dip";
-import { trendSignal, type Signal } from "@/lib/research/signals";
-import { addLongTerm, logBuys, type LongTerm } from "./telegram-verdict";
+import { DIP_THRESHOLD } from "@/lib/research/dip";
+import type { Signal } from "@/lib/research/signals";
+import { addLongTerm, logBuys, type LongTerm } from "./buy-rule";
 
 /**
  * Daily dip finder: checks a list of well-known US stocks for big drops, using Finnhub only
@@ -34,14 +34,10 @@ export interface DipScanRow {
   revenueGrowthYoY: number | null;
   analystBuyShare: number | null;
   earningsDate: string | null;
-  preVerdict: DipVerdict; // before the news check
-  stillFalling: boolean;
-  trend?: Signal; // price-trend signal (rules)
-  trendReason?: string;
   newsSignal?: Signal; // news signal, added by /api/dip-signals at 06:30
   newsReason?: string;
   newsKey?: string; // newest headline when the news was read, so unchanged news isn't read again
-  longTerm?: LongTerm; // yearly high and 200-day average, for the Telegram BUY rule (dips only)
+  longTerm?: LongTerm; // yearly high and 200-day average, for the BUY rule (dips only)
   checkedAt?: string; // last 4-hourly price refresh (/api/dip-watch)
 }
 
@@ -66,40 +62,18 @@ export async function runDipScan(admin: SupabaseClient): Promise<{ scanned: numb
     } else {
       const recs = r.analysts[0];
       const total = recs ? recs.strongBuy + recs.buy + recs.hold + recs.sell + recs.strongSell : 0;
-      const pre = dipCheck({
-        price,
-        dayChangePct: r.quote?.dayChangePct ?? null,
-        high: m.high52w,
-        highLabel: "highest price in the past year",
-        low: m.low52w,
-        return5d: m.return5d,
-        revenueGrowthYoY: m.revenueGrowthYoY,
-        analysts: recs ? { buy: recs.strongBuy + recs.buy, hold: recs.hold, sell: recs.sell + recs.strongSell } : null,
-        insiderMspr3m: null,
-        newsTone: null,
-        earningsInDays: null,
-        chartTurnedUp: false,
-        chartBrokeDown: false,
-        isFund: false,
-      });
       rows.push({
         ticker,
         name,
         price,
         dayChangePct: r.quote?.dayChangePct ?? null,
         return5d: m.return5d,
-        drawdownPct: pre.drawdownPct,
+        drawdownPct: ((m.high52w - price) / m.high52w) * 100,
         high52w: m.high52w,
         low52w: m.low52w,
         revenueGrowthYoY: m.revenueGrowthYoY,
         analystBuyShare: total ? (recs!.strongBuy + recs!.buy) / total : null,
         earningsDate: null, // looked up in the full check on the Charts page
-        preVerdict: pre.verdict,
-        stillFalling: pre.checks.find((c) => c.id === "stopped")?.status !== "pass",
-        ...(() => {
-          const t = trendSignal({ price, low: m.low52w!, dayChangePct: r.quote?.dayChangePct ?? null, return5d: m.return5d });
-          return { trend: t.signal, trendReason: t.reason };
-        })(),
       });
     }
     // Finnhub free tier: 60 calls/minute; each ticker uses 3, so pace at ~19 tickers a minute (~2.5 min total).

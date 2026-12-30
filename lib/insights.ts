@@ -19,7 +19,6 @@ const SignalsSchema = z.object({
   signals: z.array(
     z.object({
       ticker: z.string(),
-      verdict: z.enum(["BUY", "SELL", "HOLD"]),
       rationale: z.string(),
       tone: z.enum(["positive", "mixed", "negative"]),
       upside: z.string(),
@@ -49,7 +48,6 @@ export interface HoldingSummary {
 
 export interface HoldingSignal {
   ticker: string;
-  verdict: 'BUY' | 'SELL' | 'HOLD';
   rationale: string; // one short phrase, max 10 words
   // Same "why it could rise / what could hold it back" view the potential buys get.
   // Optional: briefings saved before 2026-12-15 21:30 don't have them.
@@ -193,7 +191,7 @@ Accuracy rules (these override the focus instructions):
 
 Important: frame everything as educational information, not personal financial advice. Do not say "you should" — use "it may be worth considering", "historically", "educational context" or similar language. Be specific and concrete — avoid generic statements that would apply to any portfolio. Make the content genuinely different from a generic daily briefing.`;
 
-  const signalsPrompt = `For each holding below, give an educational BUY/SELL/HOLD signal based on the REAL recent news and price trend data provided — not general knowledge of the asset.
+  const signalsPrompt = `For each holding below, say what could move its price, based on the REAL recent news and price trend data provided — not general knowledge of the asset.
 
 Holdings:
 ${holdingsList}
@@ -204,8 +202,8 @@ ${marketDataBlock}
 ${etfNewsNote}
 
 One entry per holding in "signals":
-- "ticker" exactly as written above, and "verdict"
-- "rationale": at most 8 words, referencing the specific news or trend
+- "ticker" exactly as written above
+- "rationale": at most 8 words, the specific news or trend that matters most, described neutrally (never "buy", "sell" or "hold")
 - "tone": the tone of this holding's recent news and trend ("positive", "mixed" or "negative"), not a prediction
 - "upside": 1-2 sentences on what in this news or trend could support the price rising
 - "risks": 1 sentence on what could hold it back

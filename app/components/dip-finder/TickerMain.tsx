@@ -4,7 +4,7 @@ import TickerRead, { TickerReadSkeleton } from "@/app/components/charts/TickerRe
 import Advanced from "@/app/components/dip-finder/Advanced";
 import { analyze } from "@/lib/technical/analysis";
 import { getCandles } from "@/lib/technical/candles";
-import type { Signal } from "@/lib/research/signals";
+import type { DipScanRow } from "@/lib/research/dip-scan";
 
 export interface Selected {
   display: string; // "MU", "VWRP"
@@ -20,11 +20,13 @@ const money = (n: number) => n.toLocaleString("en-GB", { minimumFractionDigits: 
 export default async function TickerMain({
   sel,
   alertLevels,
-  newsHint = null,
+  row,
+  owned,
 }: {
   sel: Selected;
   alertLevels: { level: number; direction: "above" | "below" }[];
-  newsHint?: { signal: Signal; reason: string } | null;
+  row: DipScanRow | null;
+  owned: boolean;
 }) {
   const r = await getCandles(sel.av);
   const c = r.candles;
@@ -40,7 +42,7 @@ export default async function TickerMain({
       </div>
 
       <Suspense key={sel.display} fallback={<TickerReadSkeleton display={sel.display} />}>
-        <TickerRead display={sel.display} av={sel.av} raw={sel.raw} newsHint={newsHint} />
+        <TickerRead display={sel.display} av={sel.av} raw={sel.raw} row={row} owned={owned} />
       </Suspense>
 
       {c ? (

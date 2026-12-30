@@ -1,15 +1,18 @@
 import SuggestionDisclaimer from "@/app/components/SuggestionDisclaimer";
-import type { CheckStatus, DipVerdict } from "@/lib/research/dip";
+import type { Check, CheckStatus, DipVerdict } from "@/lib/research/dip";
 import { getTickerRead } from "@/lib/research/read";
-import { SignalsLegend, SignalsPanel } from "@/app/components/dip-finder/Signals";
-import type { Signal } from "@/lib/research/signals";
+import { RuleLegend } from "@/app/components/dip-finder/Rule";
+import { newsLine } from "@/lib/research/buy-rule";
+import type { DipScanRow } from "@/lib/research/dip-scan";
 
 const VERDICT: Record<DipVerdict, { box: string; title: string }> = {
-  confirmed: { box: "border-emerald-500/40 bg-emerald-50 dark:bg-emerald-400/10", title: "text-emerald-800 dark:text-emerald-300" },
-  wait: { box: "border-amber-500/40 bg-amber-50 dark:bg-amber-400/10", title: "text-amber-800 dark:text-amber-300" },
-  avoid: { box: "border-red-500/40 bg-red-50 dark:bg-red-400/10", title: "text-red-800 dark:text-red-300" },
+  buy: { box: "border-emerald-500/40 bg-emerald-50 dark:bg-emerald-400/10", title: "text-emerald-800 dark:text-emerald-300" },
+  wait: { box: "border-[var(--border)] bg-[var(--background)]", title: "text-[var(--foreground)]" },
+  fund: { box: "border-[var(--border)] bg-[var(--background)]", title: "text-[var(--foreground)]" },
   "not-a-dip": { box: "border-[var(--border)] bg-[var(--background)]", title: "text-[var(--foreground)]" },
 };
+
+const HOLD = { box: "border-amber-500/40 bg-amber-50 dark:bg-amber-400/10", title: "text-amber-800 dark:text-amber-300" };
 
 const MARK: Record<CheckStatus, { sign: string; className: string; label: string }> = {
   pass: { sign: "✓", className: "bg-emerald-600 text-white", label: "Yes" },
@@ -24,19 +27,43 @@ const IMPACT: Record<string, string> = {
   mixed: "bg-amber-100 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300",
 };
 
+function Checks({ checks }: { checks: Check[] }) {
+  return (
+    <ul className="mt-3 flex flex-col gap-3">
+      {checks.map((c) => (
+        <li key={c.id} className="flex gap-3">
+          <span
+            role="img"
+            aria-label={MARK[c.status].label}
+            className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-sm font-bold ${MARK[c.status].className}`}
+          >
+            {MARK[c.status].sign}
+          </span>
+          <div>
+            <p className="text-[15px] font-semibold text-[var(--foreground)]">{c.question}</p>
+            <p className="text-[15px] leading-relaxed text-[var(--muted)]">{c.answer}</p>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** "Is this dip worth buying?" — streams in under a Suspense boundary while the rest of the page shows. */
 export default async function TickerRead({
   display,
   av,
   raw,
-  newsHint = null,
+  row,
+  owned,
 }: {
   display: string;
   av: string;
   raw: string;
-  newsHint?: { signal: Signal; reason: string } | null;
+  row: DipScanRow | null;
+  owned: boolean;
 }) {
-  const read = await getTickerRead(display, av, raw, newsHint);
+  const read = await getTickerRead(display, av, raw, row);
   if (!read) {
     return (
       <section className="mb-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 text-sm text-[var(--muted)]">
@@ -52,7 +79,7 @@ export default async function TickerRead({
     );
   }
   const { dip } = read;
-  const v = VERDICT[dip.verdict];
+  const v = owned ? HOLD : VERDICT[dip.verdict];
 
   return (
     <section aria-labelledby="read-title" className="mb-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
@@ -60,21 +87,22 @@ export default async function TickerRead({
         Is {display} worth buying on this dip?
       </h2>
 
+      <div className={`mt-3 rounded-xl border p-4 ${v.box}`}>
+        <p className={`text-xl font-bold ${v.title}`}>{owned ? "HOLD: you own this" : dip.title}</p>
+        <p className="mt-1 text-[15px] leading-relaxed text-[var(--foreground)]">
+          {owned
+            ? `There's no tested signal for selling, so everything you own shows HOLD.${dip.verdict === "buy" ? " It would pass the BUY rule today." : dip.verdict === "fund" ? "" : " It wouldn't pass the BUY rule today."}`
+            : dip.explanation}
+        </p>
+      </div>
+      <Checks checks={dip.rule} />
       <div className="mt-3">
-        <SignalsPanel
-          news={read.signals.news}
-          newsReason={newsHint?.reason || read.summary.split(/(?<=[.!?])\s/)[0] || null}
-          trend={read.signals.trend}
-          trendReason={read.signals.trendReason}
-        />
-        <div className="mt-2">
-          <SignalsLegend />
-        </div>
+        <RuleLegend />
       </div>
 
       {dip.redFlags.length > 0 && (
         <div className="mt-4 rounded-xl border border-red-500/30 bg-red-50 p-4 dark:bg-red-400/10">
-          <p className="text-sm font-bold text-red-800 dark:text-red-300">Red flags</p>
+          <p className="text-sm font-bold text-red-800 dark:text-red-300">Worth knowing</p>
           <ul className="mt-1 list-disc pl-5 text-[15px] leading-relaxed text-[var(--foreground)]">
             {dip.redFlags.map((f) => (
               <li key={f}>{f}</li>
@@ -85,6 +113,7 @@ export default async function TickerRead({
 
       <div className="mt-5 border-t border-[var(--border)] pt-4">
         <h3 className="text-sm font-bold text-[var(--foreground)]">What the news says</h3>
+        <p className="mt-1 text-sm font-semibold text-[var(--muted)]">{newsLine(read.news, undefined)} · for information, not part of the rule</p>
         <p className="mt-1 text-[15px] leading-relaxed text-[var(--foreground)]">{read.summary}</p>
         <div className="mt-3 flex flex-col gap-2">
           <p className="text-[15px] leading-relaxed text-[var(--foreground)]">
@@ -127,37 +156,15 @@ export default async function TickerRead({
       )}
 
       <details className="mt-5 border-t border-[var(--border)] pt-4">
-        <summary className="cursor-pointer text-sm font-bold text-[var(--foreground)]">The full checklist (price drop, growth, analysts)</summary>
-        <div className="mt-3">
-      <div className={`rounded-xl border p-4 ${v.box}`}>
-        <p className={`text-xl font-bold ${v.title}`}>{dip.title}</p>
-        <p className="mt-1 text-[15px] leading-relaxed text-[var(--foreground)]">{dip.explanation}</p>
-      </div>
-
-      <ul className="mt-4 flex flex-col gap-3">
-        {dip.checks.map((c) => (
-          <li key={c.id} className="flex gap-3">
-            <span
-              aria-label={MARK[c.status].label}
-              className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-sm font-bold ${MARK[c.status].className}`}
-            >
-              {MARK[c.status].sign}
-            </span>
-            <div>
-              <p className="text-[15px] font-semibold text-[var(--foreground)]">{c.question}</p>
-              <p className="text-[15px] leading-relaxed text-[var(--muted)]">{c.answer}</p>
-            </div>
-          </li>
-        ))}
-      </ul>
-
-        </div>
+        <summary className="cursor-pointer text-sm font-bold text-[var(--foreground)]">More background (news, growth, analysts)</summary>
+        <p className="mt-2 text-xs text-[var(--muted)]">These weren&apos;t part of the test, so they don&apos;t change the label.</p>
+        <Checks checks={dip.background} />
       </details>
 
       <p className="mt-4 text-xs text-[var(--muted)]">
         Based on {read.newsCount} news items and data as of{" "}
-        {new Date(read.generatedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" })}. A
-        confirmed dip improves the odds but never guarantees a rise.
+        {new Date(read.generatedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" })}. Passing
+        the rule doesn&apos;t guarantee a rise.
       </p>
       <SuggestionDisclaimer />
     </section>

@@ -12,12 +12,12 @@ import { loadMine } from "./telegram-account";
 import { FOOTER } from "./telegram-command";
 import { plain, remember } from "./telegram-memory";
 import { gbp, pct, signed, type Snapshot } from "./telegram-portfolio";
-import { HOLD_DAYS, isBuy, newsLine, RULE_NOTE, trendLine } from "./telegram-verdict";
+import { HOLD_DAYS, isBuy, newsLine, RULE_NOTE, trendLine } from "./buy-rule";
 
 /**
  * The regular Telegram message (07:00 after the email, 12:00, 19:00, and 21:15 on weekdays), kept short on
  * purpose: what the user owns (HOLD, with a reminder after 3 months), then the dips marked BUY by the tested rule in
- * telegram-verdict.ts. The only AI part is reading headlines for the news line, which never decides a label.
+ * buy-rule.ts. The only AI part is reading headlines for the news line, which never decides a label.
  */
 
 export type Slot = "morning" | "midday" | "evening" | "close";
@@ -89,7 +89,7 @@ export function reviewMessage(slot: Slot, d: ReviewData, now: Date): string {
     "<b>DIP SUGGESTIONS</b>",
     dips.join("\n\n") || "None right now.",
     "",
-    `<i>${RULE_NOTE}</i>`,
+    `<i>${escapeDeep(RULE_NOTE)}</i>`,
     FOOTER,
   ].join("\n");
 }

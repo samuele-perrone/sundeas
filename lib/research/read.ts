@@ -8,16 +8,16 @@ import { fetchCompanyNews, fetchMarketNews, type CompanyResearch } from "@/lib/f
 import { getCompanyResearch } from "@/lib/research/research-cache";
 import type { NewsArticle } from "@/lib/market-data";
 import { exchangeFor } from "@/lib/market-hours";
-import { analyze, type Analysis } from "@/lib/technical/analysis";
-import type { Candle } from "@/lib/technical/indicators";
-import { dipCheck, type DipResult } from "@/lib/research/dip";
-import { fromNewsTone, toNewsTone, trendSignal, type Signal } from "@/lib/research/signals";
+import { longTerm } from "@/lib/market-stats";
+import { dipCheck, type DipInputs, type DipResult } from "@/lib/research/dip";
+import type { DipScanRow } from "@/lib/research/dip-scan";
+import { fromNewsTone, toNewsTone, type Signal } from "@/lib/research/signals";
 import { getCandles } from "@/lib/technical/candles";
 
 /**
  * The "Sundeas read" on the Charts page: "is this dip worth buying?" for one ticker.
- * The verdict comes from the deterministic checklist in ./dip.ts (dropped a lot? stopped falling?
- * good news? business growing? pros agree?). Opus 5.5 only reads the news: its overall tone, the
+ * The verdict comes from the tested rule (./dip.ts, ./buy-rule.ts) and is worked out on every view from the latest
+ * prices, so it always agrees with the dip list. Opus 5.5 only reads the news: its overall tone, the
  * stories that matter (referenced by id, so no invented stories or links) and a plain-English
  * explanation, with every figure checked against the data. Cached per ticker per day.
  */
@@ -34,8 +34,7 @@ export interface ReadDriver {
 export interface TickerRead {
   dip: DipResult;
   newsTone: "positive" | "negative" | "mixed" | "none";
-  /** The two signals shown at the top: news (from the morning read when there is one) and price trend. */
-  signals: { news: Signal; trend: Signal; trendReason: string };
+  news: Signal;
   summary: string;
   drivers: ReadDriver[];
   upside: string;
@@ -54,17 +53,6 @@ const ReadSchema = z.object({
   risks: z.string(),
   watch: z.string(),
 });
-
-const TURN_UP = new Set(["downtrend-break", "macd-up", "20d-high", "ma-up"]);
-const BREAK_DOWN = new Set(["uptrend-break", "20d-low", "ma-down"]);
-function chartFlags(a: Analysis | null) {
-  if (!a) return { up: false, down: false };
-  const confirmed = (id: string) => a.findings.some((f) => f.id === id && f.label.includes("(confirmed)"));
-  return {
-    up: a.findings.some((f) => TURN_UP.has(f.id)) || confirmed("inverse-hs") || confirmed("double-bottom"),
-    down: a.findings.some((f) => BREAK_DOWN.has(f.id)) || confirmed("hs") || confirmed("double-top"),
-  };
-}
 
 const ago = (days: number) => new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
 
@@ -106,40 +94,33 @@ function researchBlock(r: CompanyResearch | null): string {
   return lines.join("\n");
 }
 
-/** `newsHint`: the news signal from the morning dip list, so the list and this check agree. */
-async function buildRead(display: string, av: string, raw: string, newsHint: { signal: Signal; reason: string } | null): Promise<TickerRead | null> {
+type CachedRead = Omit<TickerRead, "dip"> & { inputs: DipInputs };
+
+/** `newsHint`: the news signal from the dip list, so the list and this check agree. */
+async function buildRead(display: string, av: string, raw: string, trend: DipInputs["trend"], newsHint: { signal: Signal; reason: string } | null): Promise<CachedRead | null> {
   const london = exchangeFor(raw)?.id === "LSE";
   const [candleResult, research] = await Promise.all([getCandles(av), london ? Promise.resolve(null) : getCompanyResearch(display)]);
-  const c: Candle[] | null = candleResult.candles && candleResult.candles.length >= 40 ? candleResult.candles : null;
-  const a = c ? analyze(c) : null;
+  const c = candleResult.candles?.length ? candleResult.candles : null;
   const m = research?.metrics;
-  const price = research?.quote?.price ?? c?.[c.length - 1].close;
-  if (price == null) return null; // no price from either source
+  const price = research?.quote?.price ?? c?.at(-1)?.close;
+  const high = m?.high52w ?? (c ? Math.max(...c.map((x) => x.high)) : null);
+  if (price == null || high == null) return null; // no price from either source
 
-  // Dip inputs: Finnhub's 52-week figures for US stocks; the available daily history for funds.
-  const useCandles = !m?.high52w || !m?.low52w;
-  if (useCandles && !c) return null;
-  const last = c?.length ? c.length - 1 : 0;
   const recs = research?.analysts[0];
-  const flags = chartFlags(a);
-  const dipInputs = {
+  const inputs: DipInputs = {
     price,
-    dayChangePct: research?.quote?.dayChangePct ?? (c && last > 0 ? ((c[last].close - c[last - 1].close) / c[last - 1].close) * 100 : null),
-    high: useCandles ? Math.max(...c!.map((x) => x.high)) : m!.high52w!,
-    highLabel: useCandles ? `highest price in the last ${c!.length} trading days` : "highest price in the past year",
-    low: useCandles ? Math.min(...c!.map((x) => x.low)) : m!.low52w!,
-    return5d: m?.return5d ?? (c && last >= 5 ? ((c[last].close - c[last - 5].close) / c[last - 5].close) * 100 : null),
+    high,
+    trend,
     revenueGrowthYoY: m?.revenueGrowthYoY ?? null,
     analysts: recs ? { buy: recs.strongBuy + recs.buy, hold: recs.hold, sell: recs.sell + recs.strongSell } : null,
     insiderMspr3m: research?.insiderMspr3m ?? null,
     earningsInDays: research?.nextEarnings
       ? Math.round((new Date(research.nextEarnings.date).getTime() - new Date(new Date().toISOString().slice(0, 10)).getTime()) / 864e5)
       : null,
-    chartTurnedUp: flags.up,
-    chartBrokeDown: flags.down,
+    newsTone: null,
     isFund: london || !research?.profile,
   };
-  const pre = dipCheck({ ...dipInputs, newsTone: null }); // everything except the news, for the prompt
+  const pre = dipCheck(inputs); // everything except the news, for the prompt
 
   const news = await newsFor(display, raw, research?.profile?.name ?? null);
   const newsBlock = news.length
@@ -150,11 +131,11 @@ async function buildRead(display: string, av: string, raw: string, newsHint: { s
         )
         .join("\n")
     : "No news found in the last 7 days.";
-  const prompt = `You help a beginner investor decide whether a price drop in ${display} is worth buying. Their approach: buy when a price has dropped, but only with confirmation (good news, a growing business) that it's likely to recover. Write for someone who doesn't read charts: plain English, no jargon.
+  const prompt = `You explain the news behind ${display}'s share price to a beginner investor who is looking at it as a possible dip to buy. A separate price rule decides the label; you give the background. Write for someone who doesn't read charts: plain English, no jargon.
 
-WHERE THE PRICE IS: ${pre.checks.map((x) => `${x.question} ${x.answer}`).join(" ")}
+WHERE THE PRICE IS: ${[...pre.rule, ...pre.background.filter((x) => x.id !== "news")].map((x) => `${x.question} ${x.answer}`).join(" ")}
 ${pre.redFlags.length ? `Red flags: ${pre.redFlags.join(" ")}` : ""}
-${newsHint ? `\nThis morning's quick read of the headlines rated the news "${newsHint.signal}" for the share price (${newsHint.reason}). Use newsTone "${toNewsTone(newsHint.signal)}" and write consistently with it, unless the news below clearly says otherwise.\n` : ""}
+${newsHint ? `\nToday's quick read of the headlines rated the news "${newsHint.signal}" for the share price (${newsHint.reason}). Use newsTone "${toNewsTone(newsHint.signal)}" and write consistently with it, unless the news below clearly says otherwise.\n` : ""}
 COMPANY DATA:
 ${researchBlock(research)}
 
@@ -175,11 +156,10 @@ Rules: use only the data above; never invent news, events or numbers, and use no
     v.summary, v.upside, v.risks, v.watch, ...v.drivers.map((d) => d.why),
   ]);
   const clean = (t: string) => dropSentencesWith(t, unsourced);
-  const trend = trendSignal(dipInputs);
   return {
-    dip: dipCheck({ ...dipInputs, newsTone: value.newsTone }),
+    inputs: { ...inputs, newsTone: value.newsTone },
     newsTone: value.newsTone,
-    signals: { news: fromNewsTone(value.newsTone) ?? "neutral", trend: trend.signal, trendReason: trend.reason },
+    news: fromNewsTone(value.newsTone) ?? "neutral",
     summary: clean(value.summary),
     drivers: value.drivers
       .filter((d) => d.newsId >= 1 && d.newsId <= news.length) // only real items from the list
@@ -198,25 +178,28 @@ Rules: use only the data above; never invent news, events or numbers, and use no
 
 const NO_PRICE = "no price data";
 
-/** Cached per ticker per day (the date is part of the key), so each read costs one AI call a day. */
-export async function getTickerRead(
-  display: string,
-  av: string,
-  raw: string,
-  newsHint: { signal: Signal; reason: string } | null = null
-): Promise<TickerRead | { error: string } | null> {
+/**
+ * The news part is cached per ticker per day (the date is part of the key), so each read costs one AI call a day.
+ * `row`: the company's row in the dip list, when it's one we follow; otherwise its prices are looked up.
+ */
+export async function getTickerRead(display: string, av: string, raw: string, row: DipScanRow | null = null): Promise<TickerRead | { error: string } | null> {
   const day = new Date().toISOString().slice(0, 10);
+  const newsHint = row?.newsSignal ? { signal: row.newsSignal, reason: row.newsReason ?? "" } : null;
+  const yahoo = exchangeFor(raw)?.id === "LSE" ? `${display}.L` : display.replace(".", "-");
+  const latest = row?.longTerm ? { ...row.longTerm, price: row.price } : await longTerm(yahoo).catch(() => null);
+  const trend = latest && { high: latest.high, avg200: latest.avg200 };
   const cached = unstable_cache(
     async () => {
-      const read = await buildRead(display, av, raw, newsHint);
+      const read = await buildRead(display, av, raw, trend, newsHint);
       if (!read) throw new Error(NO_PRICE); // thrown, so a missing price isn't cached all day
       return read;
     },
-    ["ticker-read-v3", display, day, newsHint?.signal ?? "-"], {
+    ["ticker-read-v4", display, day, newsHint?.signal ?? "-"], {
     revalidate: 86400,
   });
   try {
-    return await cached();
+    const { inputs, ...read } = await cached();
+    return { ...read, dip: dipCheck({ ...inputs, trend, price: latest?.price ?? inputs.price }) };
   } catch (err) {
     if (err instanceof Error && err.message === NO_PRICE) return null;
     return { error: err instanceof Error ? err.message : String(err) };

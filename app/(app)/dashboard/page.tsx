@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import SyncButton from "@/app/components/SyncButton";
 import DisconnectButton from "@/app/components/DisconnectButton";
-import SignalBadge from "@/app/components/SignalBadge";
+import HoldBadge from "@/app/components/HoldBadge";
 import SuggestionDisclaimer from "@/app/components/SuggestionDisclaimer";
 import { displayTicker } from "@/lib/t212";
 import MarketHours from "@/app/components/MarketHours";
@@ -189,7 +189,6 @@ export default async function PortfolioPage() {
             </thead>
             <tbody>
               {[...tracked, ...watching].map((h, i) => {
-                const signal = signalMap.get(displayTicker(h.ticker).toUpperCase());
                 const isTracked = h.quantity != null;
                 const value = isTracked ? h.quantity * (h.current_price ?? 0) : 0;
                 const alloc = isTracked && totalValue > 0 ? (value / totalValue) * 100 : 0;
@@ -207,7 +206,7 @@ export default async function PortfolioPage() {
                     <td className="px-4 py-3.5 sm:px-5">
                       <span className="font-semibold text-[var(--foreground)]">{displayTicker(h.name ?? h.ticker)}</span>
                       <span className="ml-2 hidden text-xs text-[var(--muted)] sm:inline">{h.ticker}</span>
-                      {signal && <span className="ml-2"><SignalBadge verdict={signal.verdict} /></span>}
+                      {isTracked && <span className="ml-2"><HoldBadge /></span>}
                       {!isTracked && (
                         <span className="ml-2 rounded-full bg-[var(--background)] px-2 py-0.5 text-[10px] font-medium text-[var(--muted)]">
                           watching
@@ -283,7 +282,7 @@ export default async function PortfolioPage() {
                     index={i + 1}
                     name={displayTicker(h.name ?? h.ticker)}
                     marketTicker={h.ticker}
-                    verdict={signal.verdict}
+                    held={h.quantity != null}
                     body={signal.rationale}
                     outlook={
                       signal.upside && signal.risks && signal.tone

@@ -5,7 +5,9 @@ import SuggestionDisclaimer from "@/app/components/SuggestionDisclaimer";
 import TickerFacts, { TickerFactsSkeleton, type AlertRow } from "@/app/components/dip-finder/TickerFacts";
 import TickerMain, { TickerMainSkeleton, type Selected } from "@/app/components/dip-finder/TickerMain";
 import TickerSearch from "@/app/components/dip-finder/TickerSearch";
-import { OVERALL_STYLE, SignalPill, SignalsLegend } from "@/app/components/dip-finder/Signals";
+import { LabelBadge, RuleLegend } from "@/app/components/dip-finder/Rule";
+import { newsLine, trendLine } from "@/lib/research/buy-rule";
+import { ownedTickers } from "@/lib/research/telegram-account";
 import { rankDips } from "@/lib/research/dip-list";
 import { getSuperadmin } from "@/lib/auth/superadmin";
 import { UNIVERSE, type DipScanRow } from "@/lib/research/dip-scan";
@@ -46,7 +48,8 @@ export default async function DipFinderPage({ searchParams }: { searchParams: Pr
     ? await service.from("dip_scans").select("data").eq("scanned_on", lastScan.scanned_on)
     : { data: [] as { data: DipScanRow }[] };
 
-  const dips = rankDips((scanRows ?? []).map((r) => r.data as DipScanRow));
+  const owned = await ownedTickers(service);
+  const dips = rankDips((scanRows ?? []).map((r) => r.data as DipScanRow), owned);
 
   const checkedAt = dips.map((d) => d.row.checkedAt ?? "").sort().at(-1);
 
@@ -68,9 +71,8 @@ export default async function DipFinderPage({ searchParams }: { searchParams: Pr
   const selected: Selected | null = typed ? pick(typed) : dips[0] ? pick(dips[0].row.ticker) : list[0] ?? null;
   if (selected && !selected.name && UNIVERSE[selected.display]) selected.name = UNIVERSE[selected.display];
 
-  // The morning news signal for the selected company, so the list and the check agree.
+  // The selected company's row, so the list and the check agree.
   const selRow = selected ? (scanRows ?? []).map((r) => r.data as DipScanRow).find((d) => d.ticker === selected.display) : undefined;
-  const newsHint = selRow?.newsSignal ? { signal: selRow.newsSignal, reason: selRow.newsReason ?? "" } : null;
 
   const alertRows = (alerts ?? []) as AlertRow[];
   const alertLevels = alertRows
@@ -103,13 +105,13 @@ export default async function DipFinderPage({ searchParams }: { searchParams: Pr
               </p>
             )}
             <div className="mt-2 rounded-lg bg-[var(--background)] p-2.5">
-              <SignalsLegend />
+              <RuleLegend />
             </div>
             {dips.length === 0 ? (
               <p className="mt-2 text-sm text-[var(--muted)]">{lastScan ? "No big drops today." : "The first scan runs early tomorrow morning."}</p>
             ) : (
               <ul className="mt-2 flex flex-col">
-                {dips.map(({ row: d, news, trend, overall, label }) => {
+                {dips.map(({ row: d, label }) => {
                   const active = d.ticker === selected?.display;
                   return (
                     <li key={d.ticker}>
@@ -120,16 +122,12 @@ export default async function DipFinderPage({ searchParams }: { searchParams: Pr
                       >
                         <span className="flex items-baseline justify-between gap-2">
                           <span className="truncate font-semibold text-[var(--foreground)]">{d.name}</span>
-                          <span className="shrink-0 text-sm font-semibold text-[var(--foreground)]">−{d.drawdownPct.toFixed(0)}%</span>
+                          <LabelBadge label={label} />
                         </span>
-                        <span className="text-xs text-[var(--muted)]">
-                          {d.ticker} · {d.drawdownPct.toFixed(0)}% below its 1-year high
+                        <span className="text-xs text-[var(--foreground)]">
+                          {d.ticker} · {trendLine(d.price, d.longTerm)}
                         </span>
-                        <span className="flex flex-wrap items-center gap-1.5">
-                          <SignalPill label="News" signal={news} />
-                          <SignalPill label="Price" signal={trend} />
-                        </span>
-                        <span className={`rounded-md border px-2 py-1 text-xs font-semibold ${OVERALL_STYLE[overall]}`}>{label}</span>
+                        <span className="text-xs leading-relaxed text-[var(--muted)]">{newsLine(d.newsSignal, d.newsReason)}</span>
                       </Link>
                     </li>
                   );
@@ -144,7 +142,7 @@ export default async function DipFinderPage({ searchParams }: { searchParams: Pr
       <div className="mb-5 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
         <h1 className="text-2xl font-bold text-[var(--foreground)]">Dip finder</h1>
         <p className="text-sm text-[var(--muted)]">
-          Big price drops, checked for signs they&apos;ll recover. Only visible to you while it&apos;s being tested.
+          Big price drops, checked with one tested rule. Only visible to you while it&apos;s being tested.
         </p>
       </div>
 
@@ -179,7 +177,7 @@ export default async function DipFinderPage({ searchParams }: { searchParams: Pr
         <main className="min-w-0">
           {selected ? (
             <Suspense key={selected.display} fallback={<TickerMainSkeleton display={selected.name ?? selected.display} />}>
-              <TickerMain sel={selected} alertLevels={alertLevels} newsHint={newsHint} />
+              <TickerMain sel={selected} alertLevels={alertLevels} row={selRow ?? null} owned={owned.includes(selected.display)} />
             </Suspense>
           ) : (
             <p className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 text-sm text-[var(--muted)]">
@@ -204,12 +202,15 @@ export default async function DipFinderPage({ searchParams }: { searchParams: Pr
               <li>
                 A <strong>dip</strong> is a stock trading 15% or more below its highest price of the past year.
               </li>
-              <li>Cheap isn&apos;t enough: a falling price can get much cheaper (a &ldquo;falling knife&rdquo;).</li>
               <li>
-                So four things are checked: it has <strong>stopped falling</strong>, the <strong>news is good</strong>, the company is{" "}
-                <strong>still growing</strong>, and <strong>analysts</strong> recommend it.
+                It&apos;s marked <strong>BUY</strong> only if it&apos;s still in a <strong>long-term uptrend</strong>: above its average price of the last
+                200 trading days.
               </li>
-              <li>All four is a good sign, not a guarantee.</li>
+              <li>The rule is about holding for around 3 months. It was picked after testing 13 rules on 10 years of prices.</li>
+              <li>
+                Anything you own shows <strong>HOLD</strong>: no signal for selling passed the test. News is shown for information only.
+              </li>
+              <li>It&apos;s promising, not proven: about 4 in 10 did worse than the S&amp;P 500. A weekly scorecard on Telegram tracks how it does.</li>
             </ul>
           </details>
         </aside>
